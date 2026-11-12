@@ -1,0 +1,1 @@
+wall_time_s,frame_timestamp_s,raw_x,raw_y,raw_z,filt_x,filt_y,filt_z,gesture_raw,gesture_score,rot_cmd,gripper_state,teleop_active

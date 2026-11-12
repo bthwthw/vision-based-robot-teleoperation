@@ -10,6 +10,9 @@ GESTURE_ROT = {"Pointing_Up": 1, "Victory": -1}                  # CW = +1, CCW 
 GESTURE_GRIPPER = {"Open_Palm": "Open", "Closed_Fist": "Close"}
 ROT_TEXT = {1: "CW", -1: "CCW", 0: "-"}
 
+# State the gripper is in when nothing is commanded: the real gripper is normally closed, PyBullet starts open
+GRIPPER_START = {"egm": "Close", "pybullet": "Open"}
+
 class PerceptionWorker:
     def __init__(self, system):
         self.sys = system
@@ -18,14 +21,14 @@ class PerceptionWorker:
         print("[Perception] Initializing...")
         
         TCP_INDEX = 0
-        gripper_state = "Open"
+        gripper_state = GRIPPER_START.get(getattr(self.sys, "backend", "pybullet"), "Open")
         
         camera = RealSenseNode(playback_file=self.sys.playback_file)
         tracker = HandTrackerNode(model_path='model/gesture_recognizer.task')
         
         tcp_filter = Position3DFilter(min_cutoff=0.005, beta=20.0, cutoff_max=15.0, reject_max_jump_mps=2.18, slew_limit_mps=1.0)
         debouncer = GestureDebouncer(min_score=0.7, press_s=0.15, release_s=0.0,
-                                     min_score_by_label={"Open_Palm": 0.5, "Closed_Fist": 0.6})
+                                     min_score_by_label={"Open_Palm": 0.5, "Closed_Fist": 0.6, "Victory": 0.6})
         
         try:
             while self.sys.is_running:
@@ -64,8 +67,12 @@ class PerceptionWorker:
                     cv2.putText(color_img, f"Gripper: {gripper_state}", (20, 90),
                                 cv2.FONT_HERSHEY_SIMPLEX, 1, g_color, 2, cv2.LINE_AA)
                     
-                    cv2.putText(color_img, f"Gesture: {confirmed or '-'} ({gesture_score:.2f})", (20, 130),
-                                cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2, cv2.LINE_AA)
+                    if self.sys.teleop_active:
+                        g_txt, g_col = f"Gesture: {gesture_raw or '-'} ({gesture_score:.2f}) -> {confirmed or '-'}", (0, 255, 255)
+                    else:
+                        g_txt, g_col = f"Gesture: {gesture_raw or '-'} ({gesture_score:.2f}) | HOLD SPACE", (160, 160, 160)
+                    cv2.putText(color_img, g_txt, (20, 130),
+                                cv2.FONT_HERSHEY_SIMPLEX, 1, g_col, 2, cv2.LINE_AA)
                     cv2.putText(color_img, f"Rot: {ROT_TEXT[rot_cmd]}", (20, 170),
                                 cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2, cv2.LINE_AA)
 

@@ -11,6 +11,7 @@ from src.worker_perception import PerceptionWorker
 from src.worker_curobo import cuRoboControllerWorker
 from src.worker_pybullet import PyBulletSimulatorWorker
 from src.worker_egm import EgmWorker
+from src.worker_rws import RwsWorker
 from src.module_logger import DataLogger
 
 from tools.analyze_filter import analyze_vision
@@ -88,6 +89,7 @@ class TeleopSystem:
         self.controller_worker = cuRoboControllerWorker(self)
         self.simulator_worker = PyBulletSimulatorWorker(self) if self.backend != "egm" else None
         self.egm_worker = EgmWorker(self) if self.backend == "egm" else None
+        self.rws_worker = RwsWorker(self) if (self.backend == "egm" and "--no-rws" not in sys.argv) else None
 
         dataset_features = {
             "action": {"dtype": "float32", "shape": (7,), "names": None},
@@ -129,6 +131,8 @@ class TeleopSystem:
             threading.Thread(target=self.controller_worker.run, name="ControllerTh", daemon=True),
             threading.Thread(target=backend_worker.run, name=backend_name, daemon=True),
         ]
+        if self.rws_worker is not None:
+            self.threads.append(threading.Thread(target=self.rws_worker.run, name="RwsTh", daemon=True))
         for t in self.threads:
             t.start()
 
@@ -164,7 +168,7 @@ class TeleopSystem:
             _safe(correlate_long_frames, v, r)
 
 def main():
-    system = TeleopSystem(playback_file=r'data/new_cu chi.db3', backend=BACKEND)
+    system = TeleopSystem(playback_file=None, backend=BACKEND)
     system.start_all()
 
     win_name = "Teleoperation Pipeline"
@@ -215,13 +219,39 @@ def main():
                 if system.backend == "egm":
                     egm = system.shared_egm.read_status()
                     if not egm.get("linked"):
-                        egm_txt, egm_col = "EGM: waiting for controller", (0, 165, 255)
+                        if egm.get("was_linked"):
+                            egm_txt, egm_col = "EGM: LINK LOST - check controller event log", (0, 0, 255)
+                        else:
+                            egm_txt, egm_col = "EGM: waiting for controller", (0, 165, 255)
                     elif not egm.get("armed"):
                         egm_txt, egm_col = "EGM: NOT ARMED (frame mismatch)", (0, 0, 255)
                     else:
-                        egm_txt, egm_col = f"EGM: linked | lead {egm.get('lead_mm', 0.0):.0f} mm", (0, 255, 0)
+                        egm_txt, egm_col = f"EGM: linked | robot lag {egm.get('lead_mm', 0.0):.0f} mm | ref lag {egm.get('tgt_gap_mm', 0.0):.0f} mm", (0, 255, 0)
                     cv2.putText(display_frame, egm_txt, (20, 260),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.8, egm_col, 2, cv2.LINE_AA)
+
+                    warns = list(egm.get("warnings", []))
+                    ik = system.shared_egm.read_ik()
+                    if ik is not None and not ik["ok"] and ik["age_s"] < 1.0:
+                        warns.append("ROTATION BLOCKED (limit/collision)" if ik["rotating"] else "IK FAIL: target unreachable, holding last pose")
+
+                    if system.rws_worker is not None:
+                        rws = system.shared_egm.read_rws()
+                        if rws is None or rws.get("age_s", 99.0) > 3.0 or not rws.get("online"):
+                            rws_txt, rws_col = "RWS: offline", (0, 165, 255)
+                        else:
+                            rws_txt = f"RWS: {rws.get('opmode', '?')} | {rws.get('ctrl', '?')} | gripper {rws.get('gripper_txt') or '?'}"
+                            rws_col = (0, 255, 0)
+                            warns += rws.get("warnings", [])
+                            for ev in rws.get("events", []):
+                                if ev["age_s"] < 15.0:
+                                    warns.append(f"CTRL {ev['code']}: {ev['title']}"[:64])
+                        cv2.putText(display_frame, rws_txt, (20, 292),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 0.8, rws_col, 2, cv2.LINE_AA)
+
+                    for i, warn in enumerate(warns[:5]):
+                        cv2.putText(display_frame, warn, (20, 328 + 32 * i),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2, cv2.LINE_AA)
 
                 cv2.imshow(win_name, display_frame)
 

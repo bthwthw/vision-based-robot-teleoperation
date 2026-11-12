@@ -1,0 +1,6 @@
+
+=== http://127.0.0.1:80  ->  200
+  resolved: /rw/iosystem/signals/doGripperOpen
+  before  : 1
+  POST ok : lvalue=0
+  after   : 0

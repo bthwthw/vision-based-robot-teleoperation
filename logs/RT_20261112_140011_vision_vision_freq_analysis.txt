@@ -1,0 +1,12 @@
+
+=== VISION LOOP FREQUENCY ===
+File: RT_20261112_140011_vision.csv | rows: 5336
+  Intervals: 5335 | dropped non-positive: 0
+  Rate: overall=13.81 | excl. long=13.84 | median=13.72 | p5=11.11 Hz
+  dt  : mean=72.4 | med=72.9 | p95=90.0 | p99=98.2 | max=362.5 | std=12.9 ms
+  Long frames (> 3x median = 219ms): 3 (0.1%) | time in long frames: 1.0s of 386.4s
+
+[LONG FRAMES] (t_start -> t_end, dt)
+  10.553 -> 10.916s  dt=363ms
+  14.556 -> 14.847s  dt=291ms
+  15.929 -> 16.262s  dt=334ms

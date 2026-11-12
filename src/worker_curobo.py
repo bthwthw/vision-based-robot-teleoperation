@@ -220,6 +220,8 @@ class cuRoboControllerWorker:
 
                 gripper_opening = 1.0 if pose_dict["gripper"] == "Close" else 0.0
                 is_success = bool(result.success[0].item()) if hasattr(result.success[0], "item") else bool(result.success[0])
+                if has_egm:
+                    self.sys.shared_egm.write_ik(is_success, rotating)
 
                 rot_committed = None
                 q_logged = [0.0] * 6
@@ -266,6 +268,7 @@ class cuRoboControllerWorker:
                 t_loop_total_ms = (time.perf_counter() - t_loop_start) * 1000.0
 
                 t_log0 = time.perf_counter()
+                egm_st = self.sys.shared_egm.read_status() if has_egm else {}
                 ctrl_log = {
                     "frame_timestamp_s": ts,
                     "curobo_time_ms": curobo_latency_ms,
@@ -283,6 +286,9 @@ class cuRoboControllerWorker:
                     "t_pb_query_ms": t_pb_query_ms,
                     "t_sleep_ms": t_sleep_ms,
                     "t_loop_total_ms": t_loop_total_ms,
+                    "egm_warn": "|".join(egm_st.get("warnings", [])),
+                    "egm_lag_mm": egm_st.get("lead_mm"),
+                    "egm_ref_gap_mm": egm_st.get("tgt_gap_mm"),
                 }
                 self.sys.shared_log.write_control(ctrl_log)
                 t_log_enqueue_ms = (time.perf_counter() - t_log0) * 1000.0

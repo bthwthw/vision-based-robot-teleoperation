@@ -1,0 +1,24 @@
+
+=== GESTURE ANALYSIS ===
+File  : RT_20261112_133504_vision.csv
+Frames: 7350 | dt med=67 | p95=101 ms | rate=13.7 Hz
+teleop_active column: yes
+
+[SCORES] (top-1 score per label, threshold ref = 0.7)
+  Open_Palm   : n=1718 | p5=0.62 | p50=0.69 | below ref=61%
+  Closed_Fist : n= 339 | p5=0.70 | p50=0.90 | below ref=3%
+
+[ROT STOPS] total=0
+
+[GRIPPER] latch changes=9
+  t=37.68s -> Open_Palm   delay=  167ms frames=  4 below ref=  0 min=0.72 first=0.72
+  t=38.91s -> Closed_Fist delay=  166ms frames=  4 below ref=  0 min=0.70 first=0.70
+  t=40.53s -> Open_Palm   delay=  167ms frames=  4 below ref=  4 min=0.62 first=0.66
+  t=67.27s -> Closed_Fist delay=  267ms frames=  5 below ref=  1 min=0.51 first=0.51
+  t=68.81s -> Open_Palm   delay=  201ms frames=  4 below ref=  4 min=0.61 first=0.66
+  t=93.64s -> Closed_Fist delay=  232ms frames=  5 below ref=  4 min=0.56 first=0.56
+  t=109.59s -> Open_Palm   delay=  168ms frames=  4 below ref=  2 min=0.68 first=0.68
+  t=176.99s -> Closed_Fist delay=  200ms frames=  4 below ref=  1 min=0.63 first=0.63
+  t=178.66s -> Open_Palm   delay=  200ms frames=  4 below ref=  3 min=0.67 first=0.67
+
+  delay: median=200 | max=267 ms

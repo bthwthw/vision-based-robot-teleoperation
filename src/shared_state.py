@@ -1,4 +1,5 @@
 import threading
+import time
 
 class SharedPoseState:
     def __init__(self):
@@ -96,6 +97,8 @@ class SharedEgmState:
         self._target = None
         self._home = None
         self._status = {}
+        self._ik = None
+        self._rws = None
 
     def write_target(self, position_m, quat_wxyz):
         with self._lock:
@@ -115,6 +118,30 @@ class SharedEgmState:
     def read_home(self):
         with self._lock:
             return None if self._home is None else dict(self._home)
+
+    def write_ik(self, ok, rotating):
+        with self._lock:
+            self._ik = {"ok": bool(ok), "rotating": bool(rotating), "t": time.time()}
+
+    def read_ik(self):
+        with self._lock:
+            if self._ik is None:
+                return None
+            return {"ok": self._ik["ok"], "rotating": self._ik["rotating"], "age_s": time.time() - self._ik["t"]}
+
+    def write_rws(self, rws):
+        with self._lock:
+            self._rws = {**rws, "t": time.time()}
+
+    def read_rws(self):
+        with self._lock:
+            if self._rws is None:
+                return None
+            now = time.time()
+            out = dict(self._rws)
+            out["age_s"] = now - out["t"]
+            out["events"] = [{**e, "age_s": now - e["t"]} for e in out.get("events", [])]
+            return out
 
     def write_status(self, status):
         with self._lock:

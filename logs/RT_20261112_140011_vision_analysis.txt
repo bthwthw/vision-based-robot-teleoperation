@@ -1,0 +1,16 @@
+
+=== FILTER ANALYSIS ===
+File  : RT_20261112_140011_vision.csv
+Frames: 5336 | rows with NaN: 3581 | non-positive dt: 0
+Frame dt: mean=72.4 | med=67.0 | p95=101.0 | max=400.0 ms | rate=13.8 Hz
+[INFO] 3 gaps > 201ms (3x median); excluded from lag
+
+[LAG] (filt vs raw, + = filt lags)
+  X   : 92 ms (r=0.999, unreliable)
+  Y   : 52 ms (r=0.996)
+  Z   : 47 ms (r=0.992)
+
+[JITTER] (mean |2nd diff|, lower = smoother)
+  X    : raw=2.191mm | filt=1.016mm | reduction=54%
+  Y    : raw=2.004mm | filt=1.051mm | reduction=48%
+  Z    : raw=4.042mm | filt=1.549mm | reduction=62%

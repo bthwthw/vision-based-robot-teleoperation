@@ -18,7 +18,7 @@ HOME_JOINTS_DEG = [0, 0, 0, 0, 90, 90]
 
 class MockController:
     def __init__(self, host="127.0.0.1", port=6510, rate_hz=25.0, pos=HOME_POS, quat_wxyz=HOME_QUAT_WXYZ,
-                 joints_deg=HOME_JOINTS_DEG, lag_s=0.1, vmax=1.0, frozen=False):
+                 joints_deg=HOME_JOINTS_DEG, lag_s=0.1, vmax=1.0, frozen=False, motors_on=True, mci_running=True):
         self.addr = (host, port)
         self.period = 1.0 / rate_hz
         self.pos = np.array(pos, dtype=float)
@@ -28,6 +28,8 @@ class MockController:
         self.lag_s = lag_s
         self.vmax = vmax
         self.frozen = frozen
+        self.motors_on = motors_on
+        self.mci_running = mci_running
         self.replies = []
         self.sent = 0
         self.latency_ms = []
@@ -42,8 +44,8 @@ class MockController:
         x, y, z, w = self.rot.as_quat()
         c.orient.u0, c.orient.u1, c.orient.u2, c.orient.u3 = w, x, y, z
         m.feedBack.joints.joints.extend(self.joints_deg)
-        m.motorState.state = egm_pb2.EgmMotorState.MOTORS_ON
-        m.mciState.state = egm_pb2.EgmMCIState.MCI_RUNNING
+        m.motorState.state = egm_pb2.EgmMotorState.MOTORS_ON if self.motors_on else egm_pb2.EgmMotorState.MOTORS_OFF
+        m.mciState.state = egm_pb2.EgmMCIState.MCI_RUNNING if self.mci_running else egm_pb2.EgmMCIState.MCI_ERROR
         m.rapidExecState.state = egm_pb2.EgmRapidCtrlExecState.RAPID_RUNNING
         return m.SerializeToString()
 

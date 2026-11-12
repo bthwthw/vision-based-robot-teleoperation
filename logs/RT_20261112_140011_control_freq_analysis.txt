@@ -1,0 +1,24 @@
+
+=== CONTROL LOOP FREQUENCY ===
+File: RT_20261112_140011_control.csv | rows: 580
+  Intervals: 579 | dropped non-positive: 0
+  Rate: overall=2.37 | excl. long=6.40 | median=6.79 | p5=4.53 Hz
+  dt  : mean=421.8 | med=147.3 | p95=220.8 | p99=259.4 | max=132463.5 | std=5544.4 ms
+  Long frames (> 3x median = 442ms): 3 (0.5%) | time in long frames: 154.3s of 244.2s
+  Active segments (split at long frames): 4; use 'excl. long' rate for loop speed
+
+[LONG FRAMES] (t_start -> t_end, dt)
+  159.522 -> 177.575s  dt=18053ms
+  197.456 -> 329.919s  dt=132463ms
+  339.439 -> 343.212s  dt=3773ms
+
+[CUROBO IK TIME]
+  mean=133.00 | med=122.71 | p95=189.25 | max=248.48 | min=63.86 | std=34.19 ms
+  Slow solves (> 3x median = 368.1ms): 0 (0.0%)
+
+[TIMER BREAKDOWN]
+  read_pose  : mean=   0.00 | med=   0.00 | max=    0.02 ms
+  pb_query   : mean=   0.01 | med=   0.01 | max=    0.08 ms
+  sleep      : mean=  20.85 | med=  16.21 | max=   56.54 ms
+  loop_total : mean= 156.10 | med= 146.94 | max=  279.67 ms
+  unaccounted: mean=   2.24 | med=   1.58 | max=   52.81 ms

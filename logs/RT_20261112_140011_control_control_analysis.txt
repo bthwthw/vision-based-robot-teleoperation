@@ -1,0 +1,28 @@
+
+=== CONTROL ANALYSIS ===
+File : RT_20261112_140011_control.csv
+Rows : 580 (valid IK rows: 580)
+Active segments: 4 (gap > 442ms) | active time: 89.9s
+
+[IK SOLVER]
+  Success rate: 100.0%
+  Latency: mean=133.00ms | med=122.71ms | p95=189.25ms | max=248.48ms | std=34.22ms
+
+[TRACKING ERROR] target[i] vs PyBullet[i+k]
+  k=0 (same row)
+    pos: mean=23.62mm | med=13.74mm | p95=67.97mm | max=321.24mm
+    ori: mean=0.00deg | med=0.00deg | p95=0.01deg | max=0.04deg
+  k=3 (best delay)
+    pos: mean=6.60mm | med=2.06mm | p95=16.52mm | max=271.93mm
+    ori: mean=0.00deg | med=0.00deg | p95=0.01deg | max=0.04deg
+  Same-row error is mostly delay: PyBullet reaches the target ~3 tick(s) later
+
+[JOINT VELOCITY (PyBullet feedback, per control tick)]
+  J1: max=0.59 | p99=0.41 rad/s
+  J2: max=0.38 | p99=0.26 rad/s
+  J3: max=0.43 | p99=0.34 rad/s
+  J4: max=0.00 | p99=0.00 rad/s
+  J5: max=0.38 | p99=0.26 rad/s
+  J6: max=0.59 | p99=0.41 rad/s
+  Pairs skipped (gaps/invalid dt): 3
+  [OK] Max velocity below 5.0 rad/s (ref limit)

@@ -24,6 +24,7 @@ class DataLogger:
         "pb_q_1", "pb_q_2", "pb_q_3", "pb_q_4", "pb_q_5", "pb_q_6",
         "t_read_pose_ms", "t_pb_query_ms", "t_log_enqueue_ms",
         "t_sleep_ms", "t_loop_total_ms",
+        "egm_warn", "egm_lag_mm", "egm_ref_gap_mm",
     ]
 
     RECORD_FIELDNAMES = [
@@ -131,6 +132,9 @@ class DataLogger:
             "selected_joint": data.get("selected_joint"),
             "rot_cmd": data.get("rot_cmd"),
             "rot_committed": data.get("rot_committed"),
+            "egm_warn": data.get("egm_warn"),
+            "egm_lag_mm": data.get("egm_lag_mm"),
+            "egm_ref_gap_mm": data.get("egm_ref_gap_mm"),
         }
  
         tgt_tcp_pos = data.get("tgt_tcp_pos")
