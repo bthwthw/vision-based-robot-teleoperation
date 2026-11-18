@@ -9,14 +9,14 @@ from src import egm_pb2
 EGM_HOST = "127.0.0.1"
 EGM_PORT = 6510
 
-V_MAX = 0.5
-W_MAX = math.radians(90.0)
-A_LIN = 1.5
-A_ANG = 6.0
-LEAD_SOFT_M = 0.04
-LEAD_MAX_M = 0.10
-LEAD_SOFT_RAD = math.radians(8.0)
-LEAD_MAX_RAD = math.radians(20.0)
+V_MAX = 0.25
+W_MAX = math.radians(45.0)
+A_LIN = 0.6
+A_ANG = 2.5
+LEAD_SOFT_M = 0.06
+LEAD_MAX_M = 0.15
+LEAD_SOFT_RAD = math.radians(12.0)
+LEAD_MAX_RAD = math.radians(30.0)
 
 FRAME_TOL_M = 0.005
 FRAME_TOL_RAD = math.radians(2.0)

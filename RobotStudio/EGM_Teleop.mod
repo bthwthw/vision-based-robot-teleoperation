@@ -28,13 +28,13 @@ MODULE EGM_Teleop
             EGMSetupUC ROB_1, egmID1, "default", "UCdevice" \Pose \CommTimeout:=60;
         ENDIF
 
-        ! MaxSpeedDeviation (deg/s) 60
+        ! MaxSpeedDeviation (deg/s) 30
         WHILE TRUE DO
             EGMActPose egmID1 \Tool:=tGripper \WObj:=wobj0, posecor, EGM_FRAME_WOBJ, posesen, EGM_FRAME_WOBJ
                 \x:=egm_minmax_lin1 \y:=egm_minmax_lin1 \z:=egm_minmax_lin1
                 \rx:=egm_minmax_rot1 \ry:=egm_minmax_rot1 \rz:=egm_minmax_rot1
-                \LpFilter:=20 \MaxSpeedDeviation:=60;
-            EGMRunPose egmID1, EGM_STOP_HOLD \x \y \z \rx \ry \rz \CondTime:=10 \RampInTime:=0.05;
+                \LpFilter:=4 \MaxSpeedDeviation:=30;
+            EGMRunPose egmID1, EGM_STOP_HOLD \x \y \z \rx \ry \rz \CondTime:=10 \RampInTime:=0.25;
         ENDWHILE
     ENDPROC
 ENDMODULE
