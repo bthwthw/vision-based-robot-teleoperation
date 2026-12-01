@@ -168,7 +168,7 @@ class TeleopSystem:
             _safe(correlate_long_frames, v, r)
 
 def main():
-    system = TeleopSystem(playback_file=None, backend=BACKEND)
+    system = TeleopSystem(playback_file=r'data\nnew_up down.db3', backend=BACKEND)
     system.start_all()
 
     win_name = "Teleoperation Pipeline"

@@ -2,6 +2,8 @@ import time
 
 from src.module_rws import RwsClient, RwsError
 
+# 127.0.0.1
+# 192.168.125.1
 RWS_HOST = "127.0.0.1"
 RWS_PORT = 80
 GRIPPER_SIGNAL = "doGripperOpen"
