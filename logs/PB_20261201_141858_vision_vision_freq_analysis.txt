@@ -1,0 +1,7 @@
+
+=== VISION LOOP FREQUENCY ===
+File: PB_20261201_141858_vision.csv | rows: 3049
+  Intervals: 3048 | dropped non-positive: 0
+  Rate: overall=14.04 | excl. long=14.04 | median=13.21 | p5=10.39 Hz
+  dt  : mean=71.2 | med=75.7 | p95=96.2 | p99=103.1 | max=131.3 | std=16.7 ms
+  Long frames (> 3x median = 227ms): 0 (0.0%) | time in long frames: 0.0s of 217.2s

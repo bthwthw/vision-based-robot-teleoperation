@@ -1,0 +1,15 @@
+
+=== GESTURE ANALYSIS ===
+File  : PB_20261201_141858_vision.csv
+Frames: 3049 | dt med=67 | p95=100 ms | rate=0.0 Hz
+teleop_active column: yes
+
+[SCORES] (top-1 score per label, threshold ref = 0.7)
+  Open_Palm   : n=3048 | p5=0.55 | p50=0.60 | below ref=100%
+
+[ROT STOPS] total=0
+
+[GRIPPER] latch changes=1
+  t=46.44s -> Open_Palm   delay=  167ms frames=  4 below ref=  4 min=0.61 first=0.61
+
+  delay: median=167 | max=167 ms

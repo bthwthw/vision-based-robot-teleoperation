@@ -1,0 +1,1 @@
+wall_time_s,actual_hz,t_wrist_capture_ms,t_world_capture_ms,t_tick_total_ms,action_1,action_2,action_3,action_4,action_5,action_6,action_gripper,state_1,state_2,state_3,state_4,state_5,state_6,state_tcp_x,state_tcp_y,state_tcp_z,state_tcp_qw,state_tcp_qx,state_tcp_qy,state_tcp_qz

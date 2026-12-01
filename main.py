@@ -11,6 +11,7 @@ from src.worker_perception import PerceptionWorker
 from src.worker_curobo import cuRoboControllerWorker
 from src.worker_pybullet import PyBulletSimulatorWorker
 from src.worker_egm import EgmWorker
+from src.worker_direct_egm import DirectEgmWorker
 from src.worker_rws import RwsWorker
 from src.module_logger import DataLogger
 
@@ -71,7 +72,11 @@ class TeleopSystem:
         self.selected_joint = 6
 
     def set_teleop_state(self, active_target):
-        if self.system_ready and self.teleop_active != active_target:
+        if self.backend == "egm":
+            # Direct mode has no cuRobo worker to consume request_toggle_teleop.
+            # SPACE is a continuously-held clutch, never a queued toggle.
+            self.teleop_active = bool(self.system_ready and active_target)
+        elif self.system_ready and self.teleop_active != active_target:
             self.request_toggle_teleop = True
 
     def start_all(self):
@@ -86,10 +91,10 @@ class TeleopSystem:
         self.logger_record_path = self.shared_log.record_path
 
         self.perception_worker = PerceptionWorker(self)
-        self.controller_worker = cuRoboControllerWorker(self)
+        self.controller_worker = cuRoboControllerWorker(self) if self.backend != "egm" else None
         self.simulator_worker = PyBulletSimulatorWorker(self) if self.backend != "egm" else None
-        self.egm_worker = EgmWorker(self) if self.backend == "egm" else None
-        self.rws_worker = RwsWorker(self) if (self.backend == "egm" and "--no-rws" not in sys.argv) else None
+        self.egm_worker = DirectEgmWorker(self) if self.backend == "egm" else None
+        self.rws_worker = None if self.backend == "egm" else None  # RWS deliberately disabled in VC test
 
         dataset_features = {
             "action": {"dtype": "float32", "shape": (7,), "names": None},
@@ -128,7 +133,7 @@ class TeleopSystem:
         backend_name = "EgmTh" if self.backend == "egm" else "PyBulletTh"
         self.threads = [
             threading.Thread(target=self.perception_worker.run, name="PerceptionTh", daemon=True),
-            threading.Thread(target=self.controller_worker.run, name="ControllerTh", daemon=True),
+            *([threading.Thread(target=self.controller_worker.run, name="ControllerTh", daemon=True)] if self.controller_worker is not None else []),
             threading.Thread(target=backend_worker.run, name=backend_name, daemon=True),
         ]
         if self.rws_worker is not None:
@@ -231,6 +236,10 @@ def main():
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.8, egm_col, 2, cv2.LINE_AA)
 
                     warns = list(egm.get("warnings", []))
+                    if "actual_xyz_mm" in egm:
+                        a=egm["actual_xyz_mm"]; b=egm["ref_xyz_mm"]
+                        cv2.putText(display_frame, "ACTUAL: " + ", ".join(f"{v:.1f}" for v in a), (20, 475), cv2.FONT_HERSHEY_SIMPLEX, .7, (255,255,0), 2)
+                        cv2.putText(display_frame, "TARGET: " + ", ".join(f"{v:.1f}" for v in b), (20, 505), cv2.FONT_HERSHEY_SIMPLEX, .7, (0,255,0), 2)
                     ik = system.shared_egm.read_ik()
                     if ik is not None and not ik["ok"] and ik["age_s"] < 1.0:
                         warns.append("ROTATION BLOCKED (limit/collision)" if ik["rotating"] else "IK FAIL: target unreachable, holding last pose")
