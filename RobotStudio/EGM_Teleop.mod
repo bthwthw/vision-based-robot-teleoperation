@@ -1,40 +1,131 @@
+
 MODULE EGM_Teleop
-    ! TCP = 161 mm - tool0 z
-    ! Mass / center of gravity ? 
-    PERS tooldata tGripper := [TRUE,[[0,0,161],[1,0,0,0]],[1,[0,0,60],[1,0,0,0],0,0,0]];
 
-    ! Same home cuRobo (0,0,0,0,90,90 deg)
-    CONST jointtarget jHome := [[0,0,0,0,90,90],[9E9,9E9,9E9,9E9,9E9,9E9]];
+    ! ===== TOOL CALIBRATED =====
+    TASK PERS tooldata telePointer :=
+        [TRUE,
+            [[-1.92697,-4.78986,166.486],
+             [1,0,0,0]],
+            [0.8,
+             [-3.7,-21.1,-19.9],
+             [1,0,0,0],
+             0.009,0.007,0.023]];
 
-    VAR egmident egmID1;
-    VAR egmstate egmSt1;
+    ! ===== REAL ROBOT HOME =====
+    LOCAL PERS jointtarget teleopHome :=
+        [[1.00906,16.6521,32.7461,
+          2.10562,39.6941,-1.63639],
+         [9E9,9E9,9E9,9E9,9E9,9E9]];
 
-    ! Convergence criteria (mm / deg) used by EGMRunPose
-    CONST egm_minmax egm_minmax_lin1 := [-1,1];
-    CONST egm_minmax egm_minmax_rot1 := [-2,2];
+    ! ===== TCP REFERENCE =====
+    LOCAL PERS robtarget telePointerPose :=
+        [[459.615,9.11626,264.74],
+         [0.0079587,-0.00902655,
+          0.999858,0.0117978],
+         [0,0,-1,0],
+         [9E+09,9E+09,9E+09,9E+09,9E+09,9E+09]];
 
-    ! Identity frames: references are absolute TCP poses in wobj0 (robot base)
-    VAR pose posecor := [[0,0,0],[1,0,0,0]];
-    VAR pose posesen := [[0,0,0],[1,0,0,0]];
+    ! ===== EGM CONFIGURATION =====
+    LOCAL CONST egm_minmax linRange := [-1,1];
+    LOCAL CONST egm_minmax rotRange := [-2,2];
+
+    LOCAL VAR pose corrFrame :=
+        [[0,0,0],[1,0,0,0]];
+
+    LOCAL VAR pose sensorFrame :=
+        [[0,0,0],[1,0,0,0]];
 
     PROC main()
-        MoveAbsJ jHome, v200, fine, tGripper;
-
-        EGMReset egmID1;
-        EGMGetId egmID1;
-        egmSt1 := EGMGetState(egmID1);
-        IF egmSt1 <= EGM_STATE_CONNECTED THEN
-            ! "default" = External Motion Interface Data instance, "UCdevice" = UDPUC entry (127.0.0.1:6510), timeout 60s 
-            EGMSetupUC ROB_1, egmID1, "default", "UCdevice" \Pose \CommTimeout:=60;
-        ENDIF
-
-        ! MaxSpeedDeviation (deg/s) 30
-        WHILE TRUE DO
-            EGMActPose egmID1 \Tool:=tGripper \WObj:=wobj0, posecor, EGM_FRAME_WOBJ, posesen, EGM_FRAME_WOBJ
-                \x:=egm_minmax_lin1 \y:=egm_minmax_lin1 \z:=egm_minmax_lin1
-                \rx:=egm_minmax_rot1 \ry:=egm_minmax_rot1 \rz:=egm_minmax_rot1
-                \LpFilter:=4 \MaxSpeedDeviation:=30;
-            EGMRunPose egmID1, EGM_STOP_HOLD \x \y \z \rx \ry \rz \CondTime:=10 \RampInTime:=0.25;
-        ENDWHILE
+        TPWrite "EGM Teleoperation System Ready";
+        TPWrite "Select a test routine manually";
     ENDPROC
+
+    ! Save current joints
+    PROC SaveHome()
+        teleopHome := CJointT();
+        TPWrite "Home saved";
+    ENDPROC
+
+
+    ! Move to saved Home - explicit operator action
+    PROC GoHome()
+        MoveAbsJ teleopHome, v50, fine, telePointer;
+        TPWrite "Home reached";
+    ENDPROC
+
+
+    ! Read calibrated TCP (no movement)
+    PROC ReadTCP()
+        telePointerPose :=
+            CRobT(\Tool:=telePointer \WObj:=wobj0);
+
+        TPWrite "TCP captured";
+    ENDPROC
+
+
+    ! EGM feedback streaming - no EGMRunPose
+    PROC StreamPointer()
+        VAR egmident egmID;
+
+        EGMGetId egmID;
+
+        EGMSetupUC ROB_1, egmID,
+            "default", "UCdevice"
+            \Pose \CommTimeout:=60;
+
+        EGMActPose egmID
+            \StreamStart
+            \Tool:=telePointer
+            \WObj:=wobj0,
+            corrFrame, EGM_FRAME_WOBJ,
+            sensorFrame, EGM_FRAME_WOBJ
+            \x:=linRange
+            \y:=linRange
+            \z:=linRange
+            \rx:=rotRange
+            \ry:=rotRange
+            \rz:=rotRange
+            \LpFilter:=4
+            \SampleRate:=16;
+
+        TPWrite "EGM stream started";
+
+        WaitTime 80;
+
+        EGMStreamStop egmID;
+        EGMReset egmID;
+
+        TPWrite "EGM stream stopped";
+    ENDPROC
+
+    PROC DirectPoseVirtual()
+        VAR egmident egmID;
+
+        EGMGetId egmID;
+        EGMSetupUC ROB_1, egmID, "default", "UCdevice" \Pose \CommTimeout:=60;
+
+        EGMActPose egmID
+            \Tool:=telePointer
+            \WObj:=wobj0,
+            corrFrame, EGM_FRAME_WOBJ,
+            sensorFrame, EGM_FRAME_WOBJ
+            \x:=linRange
+            \y:=linRange
+            \z:=linRange
+            \rx:=rotRange
+            \ry:=rotRange
+            \rz:=rotRange
+            \LpFilter:=10 
+            \SampleRate:=16
+            \MaxSpeedDeviation:=50;
+
+        TPWrite "EGM Pose Guidance active - VC only";
+        EGMRunPose egmID, EGM_STOP_HOLD
+            \x \y \z \rx \ry \rz
+            \CondTime:=60
+            \RampInTime:=0.10;
+        EGMReset egmID;
+        TPWrite "EGM Pose Guidance finished";
+    ENDPROC
+
 ENDMODULE
