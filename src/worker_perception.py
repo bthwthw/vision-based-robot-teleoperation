@@ -33,6 +33,7 @@ class PerceptionWorker:
         try:
             while self.sys.is_running:
                 color_img, depth_frame, depth_arr, timestamp = camera.get_frames()
+                frame_received_mono = time.perf_counter()
                 if color_img is None:
                     continue
                 t_s = timestamp / 1000.0
@@ -90,7 +91,10 @@ class PerceptionWorker:
                         cv2.putText(color_img, f"TCP: X:{P_TCP_3D[0]:.3f} Y:{P_TCP_3D[1]:.3f} Z:{P_TCP_3D[2]:.3f} m", (20, 50), 
                                     cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2, cv2.LINE_AA)
 
-                        pose_data = {"position": P_TCP_3D, "rot_cmd": rot_cmd, "gripper": gripper_state}
+                        pose_data = {"position": P_TCP_3D, "rot_cmd": rot_cmd, "gripper": gripper_state,
+                                     "frame_received_mono": frame_received_mono,
+                                     "vision_publish_mono": time.perf_counter(),
+                                     "camera_frame_timestamp_ms": timestamp}
                         self.sys.shared_pose.write(pose_data, t_s)
                     else:
                         cv2.putText(color_img, "[Perception WARN]: NO TCP DEPTH", (20, 50), 

@@ -8,6 +8,7 @@ import time
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 from src import egm_pb2
+from src.direct_egm_metrics import EgmMetricsLogger
 
 BIND_IP = '127.0.0.1'
 PORT = 6510
@@ -44,13 +45,19 @@ class DirectEgmWorker:
         prev_time = None
         seq = 0
         peer_last = None
-        rx_last = time.monotonic()
+        rx_last = time.perf_counter()
+        metrics = EgmMetricsLogger(session_prefix=self.sys.log_prefix)
+        self.metrics_path = metrics.path
+        last_actual = last_ref = None
+        last_sample_t = None
+        prev_armed = False
+        last_pressed = False
         try:
             while self.sys.is_running:
                 try:
                     dat, peer = sock.recvfrom(4096)
                 except socket.timeout:
-                    if time.monotonic() - rx_last > .5:
+                    if time.perf_counter() - rx_last > .5:
                         self.sys.shared_egm.write_status({'linked': False, 'armed': False, 'warnings': ['EGM feedback missing']})
                         anchored = False
                         inhibit = True
@@ -60,7 +67,8 @@ class DirectEgmWorker:
                 if peer[0] != '127.0.0.1':
                     print('[DIRECT EGM] Rejected non-loopback peer', peer)
                     continue
-                t = time.monotonic()
+                t = time.perf_counter()
+                dt_rx_ms = None if last_sample_t is None else (t-last_sample_t)*1000.0
                 rx_last = t
                 if peer_last is not None and peer != peer_last:
                     anchored = False
@@ -102,6 +110,9 @@ class DirectEgmWorker:
                 if hp is not None and (hp.shape != (3,) or not np.isfinite(hp).all()):
                     hp = None
                 pressed = bool(self.sys.teleop_active)
+                event = ('PRESS' if pressed else 'RELEASE') if pressed != last_pressed else ''
+                last_pressed = pressed
+                raw_target = None
                 if not pressed:
                     inhibit = False
                     anchored = False
@@ -152,6 +163,7 @@ class DirectEgmWorker:
                         if norm > MAX_RELATIVE_M:
                             offset *= MAX_RELATIVE_M/norm
                         target = p_tcp0+offset
+                        raw_target = target.copy()
                         diff = target-ref
                         dist = np.linalg.norm(diff)
                         v_des = np.zeros(3) if dist < 1e-9 else diff/dist*min(MAX_V_MPS,math.sqrt(2*MAX_A_MPS2*dist))
@@ -187,6 +199,47 @@ class DirectEgmWorker:
                 cart.pos.x,cart.pos.y,cart.pos.z = (ref*1000).tolist()
                 cart.orient.u0,cart.orient.u1,cart.orient.u2,cart.orient.u3 = quat.tolist() if q_tcp0 is None else q_tcp0.tolist()
                 sock.sendto(reply.SerializeToString(),peer)
+                sample_finish = time.perf_counter()
+                dt_sample = None if last_sample_t is None else (t-last_sample_t)
+                actual_speed = None if dt_sample is None or dt_sample <= 0 else float(np.linalg.norm(xyz-last_actual)/dt_sample*1000)
+                # SPACE release/re-anchor changes reference discontinuously; not physical motion.
+                continuous_ref = bool(anchored and not inhibit and event == '' and last_pressed and prev_armed)
+                ref_speed = (float(np.linalg.norm(ref-last_ref)/dt_sample*1000)
+                             if continuous_ref and dt_sample is not None and dt_sample > 0 else None)
+                if raw_target is None:
+                    raw_target = ref.copy()
+                frame_recv = None if pose is None else pose.get('frame_received_mono')
+                vision_publish = None if pose is None else pose.get('vision_publish_mono')
+                target_error = float(np.linalg.norm(raw_target-xyz)*1000)
+                metrics.push({
+                    't_mono_s': t,'event': event,'clutch_active': int(pressed),
+                    'armed': int(anchored and not inhibit),'inhibit':int(inhibit),'reason':reason,
+                    'frame_received_mono_s':frame_recv,'vision_publish_mono_s':vision_publish,
+                    'vision_frame_timestamp_ms':None if pose is None else pose.get('camera_frame_timestamp_ms'),
+                    'perception_ms': None if frame_recv is None or vision_publish is None else (vision_publish-frame_recv)*1000,
+                    'vision_age_ms':None if vision_publish is None else (t-vision_publish)*1000,
+                    'egm_rx_interval_ms':dt_rx_ms,
+                    'egm_packet_process_ms':(sample_finish-t)*1000,
+                    'hand_x_m':None if hp is None else hp[0],
+                    'hand_y_m':None if hp is None else hp[1],
+                    'hand_z_m':None if hp is None else hp[2],
+                    'raw_target_x_m':raw_target[0], 'raw_target_y_m':raw_target[1], 'raw_target_z_m':raw_target[2],
+                    'ref_x_m':ref[0], 'ref_y_m':ref[1], 'ref_z_m':ref[2],
+                    'actual_x_m':xyz[0], 'actual_y_m':xyz[1], 'actual_z_m':xyz[2],
+                    'raw_target_error_mm':target_error,
+                    'ref_follow_error_mm':float(np.linalg.norm(ref-xyz)*1000),
+                    'target_ref_gap_mm':float(np.linalg.norm(raw_target-ref)*1000),
+                    'command_speed_mm_s':float(np.linalg.norm(vel)*1000),
+                    'actual_speed_mm_s':actual_speed,'ref_speed_mm_s':ref_speed,
+                    **{f'q{i+1}_deg':float(joints[i]) for i in range(6)},
+                    'mci_state':mci,'rapid_state':rapid,
+                    'motor_state':int(msg.motorState.state) if msg.HasField('motorState') else -1,
+                    'seq':seq,'dropped_rows':metrics.dropped,
+                })
+                last_actual = xyz.copy()
+                last_ref = ref.copy()
+                last_sample_t = t
+                prev_armed = bool(anchored and not inhibit)
                 self.sys.shared_egm.write_status({
                     'linked': True, 'armed': anchored and not inhibit,
                     'lead_mm': float(np.linalg.norm(ref-xyz)*1000),
@@ -197,7 +250,7 @@ class DirectEgmWorker:
                     'ref_xyz_mm':(ref*1000).tolist(),
                 })
                 self.sys.system_ready = True
-                self.sys.shared_pb_state.write({'tcp_pos': xyz.tolist(),'tcp_quat_wxyz':quat.tolist(), 'q':np.radians(joints).tolist()}, time.time())
         finally:
+            metrics.close()
             sock.close()
             print('[DIRECT EGM] Closed')

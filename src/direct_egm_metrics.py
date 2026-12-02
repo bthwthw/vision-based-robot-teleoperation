@@ -1,0 +1,56 @@
+"""Non-blocking, EGM-specific time-series logger. All monotonic timestamps are PC-local."""
+import csv
+import os
+import queue
+import threading
+import time
+
+FIELDS = [
+    't_mono_s','event','clutch_active','armed','inhibit','reason',
+    'frame_received_mono_s','vision_publish_mono_s','vision_frame_timestamp_ms',
+    'perception_ms','vision_age_ms','egm_rx_interval_ms','egm_packet_process_ms',
+    'hand_x_m','hand_y_m','hand_z_m',
+    'raw_target_x_m','raw_target_y_m','raw_target_z_m',
+    'ref_x_m','ref_y_m','ref_z_m','actual_x_m','actual_y_m','actual_z_m',
+    'raw_target_error_mm','ref_follow_error_mm','target_ref_gap_mm',
+    'command_speed_mm_s','actual_speed_mm_s','ref_speed_mm_s',
+    'q1_deg','q2_deg','q3_deg','q4_deg','q5_deg','q6_deg',
+    'mci_state','rapid_state','motor_state','seq','dropped_rows',
+]
+
+class EgmMetricsLogger:
+    def __init__(self, session_prefix=None, out_dir='logs'):
+        os.makedirs(out_dir, exist_ok=True)
+        session_prefix = session_prefix or f'PB_{time.strftime("%Y%m%d_%H%M%S")}'
+        self.path = os.path.join(out_dir, f'{session_prefix}_direct_met.csv')
+        self.queue = queue.Queue(maxsize=8000)
+        self.dropped = 0
+        self.thread = threading.Thread(target=self._run, name='EgmMetricsWriter', daemon=True)
+        self.thread.start()
+        print('[EGM METRICS] Logging:', self.path)
+
+    def push(self, row):
+        try:
+            self.queue.put_nowait(row)
+        except queue.Full:
+            self.dropped += 1
+
+    def _run(self):
+        with open(self.path,'w',newline='',encoding='utf-8',buffering=128*1024) as f:
+            w = csv.DictWriter(f,fieldnames=FIELDS,extrasaction='ignore')
+            w.writeheader()
+            while True:
+                row = self.queue.get()
+                if row is None:
+                    self.queue.task_done()
+                    break
+                w.writerow(row)
+                self.queue.task_done()
+            f.flush()
+
+    def close(self):
+        self.queue.put(None)
+        self.thread.join(timeout=4)
+        if self.dropped:
+            print('[EGM METRICS] WARNING dropped rows:', self.dropped)
+        print('[EGM METRICS] Saved:',self.path)
