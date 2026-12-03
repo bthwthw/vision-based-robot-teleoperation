@@ -1,0 +1,18 @@
+distance_mm: 20.0
+axis: z
+samples: 501
+duration_s: 8.031
+max_feedback_interval_ms: 78.0
+source: EGM feedback and sent reference; PC monotonic timestamps, NOT camera-to-robot latency
+up_10pct_lag_ms: 193.52
+up_50pct_lag_ms: 220.49
+up_90pct_lag_ms: 249.34
+up_axis_rmse_mm: 2.888
+down_10pct_lag_ms: 257.47
+down_50pct_lag_ms: 222.85
+down_90pct_lag_ms: 189.53
+down_axis_rmse_mm: 2.896
+upper_hold_mean_error_mm: -0.007
+upper_hold_peak_abs_error_mm: 0.109
+final_hold_mean_error_mm: 0.006
+final_hold_peak_abs_error_mm: 0.102

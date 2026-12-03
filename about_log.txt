@@ -4,3 +4,7 @@ PB_20261202_174621: max devi = 30 (check tính lặp lại với lần trên)
 PB_20261202_175626: max devi = 40 
 PB_20261202_175757: max devi = 50 
 => Chốt max speed deviation = 40 
+
+PB_20261202_222452: LP filter = 10 
+PB_20261202_222619: LP filter = 20 
+=> Chốt LP filter = 10 
