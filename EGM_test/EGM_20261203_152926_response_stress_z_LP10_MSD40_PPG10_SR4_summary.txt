@@ -1,0 +1,22 @@
+profile: stress
+cycles: 3
+distance_mm: 20.0
+axis: z
+move_duration_s: 0.5
+dwell_duration_s: 0.35
+samples: 2276
+duration_s: 9.109
+max_feedback_interval_ms: 78.0
+source: EGM feedback & streamed reference, PC monotonic time. NOT camera-to-robot latency.
+lp_filter_hz_label: 10
+max_speed_deviation_deg_s_label: 40
+proportional_position_gain_label: 10
+sample_rate_ms_label: 4
+motion_only_rmse_mm: 5.489
+motion_only_peak_abs_error_mm: 10.603
+legs: [{'cycle': 1, 'direction': 'up', 'lag_50pct_ms': 109.0, 'motion_rmse_mm': 5.587, 'peak_motion_error_mm': 9.391, 'overshoot_during_hold_mm': 1.049}, {'cycle': 1, 'direction': 'down', 'lag_50pct_ms': 118.98, 'motion_rmse_mm': 5.534, 'peak_motion_error_mm': 10.205, 'overshoot_during_hold_mm': 0.942}, {'cycle': 2, 'direction': 'up', 'lag_50pct_ms': 124.33, 'motion_rmse_mm': 5.419, 'peak_motion_error_mm': 8.952, 'overshoot_during_hold_mm': 1.214}, {'cycle': 2, 'direction': 'down', 'lag_50pct_ms': 122.0, 'motion_rmse_mm': 5.464, 'peak_motion_error_mm': 9.277, 'overshoot_during_hold_mm': 1.025}, {'cycle': 3, 'direction': 'up', 'lag_50pct_ms': 131.0, 'motion_rmse_mm': 5.476, 'peak_motion_error_mm': 10.603, 'overshoot_during_hold_mm': 1.13}, {'cycle': 3, 'direction': 'down', 'lag_50pct_ms': 109.0, 'motion_rmse_mm': 5.459, 'peak_motion_error_mm': 9.606, 'overshoot_during_hold_mm': 1.001}]
+mean_leg_lag_50pct_ms: 119.05
+upper_hold_mean_error_mm: 0.257
+upper_hold_peak_abs_error_mm: 2.9712
+final_hold_mean_error_mm: -0.0
+final_hold_peak_abs_error_mm: 0.0

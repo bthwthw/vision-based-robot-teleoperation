@@ -1,3 +1,4 @@
+
 """Virtual Controller EGM Pose response test. Does not import/modify main.py.
 
 Loopback ONLY; not a safety-rated controller. Execute only in RobotStudio VC.
@@ -100,46 +101,46 @@ def summarize(rows, cfg):
         'max_feedback_interval_ms': max((r['rx_interval_ms'] for r in rows), default=0),
         'source': 'EGM feedback & streamed reference, PC monotonic time. NOT camera-to-robot latency.',
         'lp_filter_hz_label': cfg.lp, 'max_speed_deviation_deg_s_label': cfg.max_devi,
-        'proportional_position_gain_label': cfg.pp_gain,
+        'proportional_position_gain_label': cfg.pp_gain, 'sample_rate_ms_label': cfg.sample_rate,
         'motion_only_rmse_mm': round(math.sqrt(statistics.mean(e*e for e in errs)),3) if errs else None,
         'motion_only_peak_abs_error_mm': round(max(map(abs,errs)),3) if errs else None,
     }
     direction = 1 if cfg.distance_mm > 0 else -1
-    period=2*cfg.move+2*cfg.dwell
-    legs=[]
+    period = 2*cfg.move+2*cfg.dwell
+    legs = []
     for n in range(cfg.cycles):
-        base=cfg.warmup+n*period
+        base = cfg.warmup+n*period
         for phase,start,rising in [('up',base,True),('down',base+cfg.move+cfg.dwell,False)]:
-            seg=[r for r in rows if start-.02<=r['elapsed_s']<=start+cfg.move+cfg.dwell]
-            ts=[r['elapsed_s'] for r in seg]
-            ref=[direction*(r[f'ref_{col}_mm']-init) for r in seg]
-            act=[direction*(r[f'actual_{col}_mm']-init) for r in seg]
-            ref_cross=crossing(ts,ref,abs(cfg.distance_mm)*.5,rising)
-            act_cross=crossing(ts,act,abs(cfg.distance_mm)*.5,rising)
-            seg_motion=[r for r in rows if r['cycle']==n and r['phase']==phase]
-            errors=[r[f'ref_{col}_mm']-r[f'actual_{col}_mm'] for r in seg_motion]
-            holdphase='upper_hold' if phase=='up' else 'lower_hold'
-            hold=[r for r in rows if r['cycle']==n and r['phase']==holdphase]
-            hold_target=abs(cfg.distance_mm) if phase=='up' else 0.0
-            overshoot=max([max(0.0, direction*(r[f'actual_{col}_mm']-init)-hold_target) if phase=='up'
-                           else max(0.0,-direction*(r[f'actual_{col}_mm']-init)) for r in hold],default=None)
-            leg={'cycle':n+1,'direction':phase,
+            seg = [r for r in rows if start-.02<=r['elapsed_s']<=start+cfg.move+cfg.dwell]
+            ts = [r['elapsed_s'] for r in seg]
+            ref = [direction*(r[f'ref_{col}_mm']-init) for r in seg]
+            act = [direction*(r[f'actual_{col}_mm']-init) for r in seg]
+            ref_cross = crossing(ts,ref,abs(cfg.distance_mm)*.5,rising)
+            act_cross = crossing(ts,act,abs(cfg.distance_mm)*.5,rising)
+            seg_motion = [r for r in rows if r['cycle']==n and r['phase']==phase]
+            errors = [r[f'ref_{col}_mm']-r[f'actual_{col}_mm'] for r in seg_motion]
+            holdphase = 'upper_hold' if phase=='up' else 'lower_hold'
+            hold = [r for r in rows if r['cycle']==n and r['phase']==holdphase]
+            hold_target = abs(cfg.distance_mm) if phase=='up' else 0.0
+            overshoot = max([max(0.0, direction*(r[f'actual_{col}_mm']-init)-hold_target) if phase=='up'
+                             else max(0.0,-direction*(r[f'actual_{col}_mm']-init)) for r in hold],default=None)
+            leg = {'cycle':n+1,'direction':phase,
                 'lag_50pct_ms':round((act_cross-ref_cross)*1000,2) if (act_cross is not None and ref_cross is not None) else None,
                 'motion_rmse_mm':round(math.sqrt(statistics.mean(e*e for e in errors)),3) if errors else None,
                 'peak_motion_error_mm':round(max(map(abs,errors)),3) if errors else None,
                 'overshoot_during_hold_mm':round(overshoot,3) if overshoot is not None else None}
             legs.append(leg)
-    result['legs']=legs
-    lagvals=[x['lag_50pct_ms'] for x in legs if x['lag_50pct_ms'] is not None]
+    result['legs'] = legs
+    lagvals = [x['lag_50pct_ms'] for x in legs if x['lag_50pct_ms'] is not None]
     if lagvals:
-        result['mean_leg_lag_50pct_ms']=round(statistics.mean(lagvals),2)
-    upper=[r for r in rows if r['phase']=='upper_hold']
-    final=[r for r in rows if r['phase']=='final_hold' and r['elapsed_s']>=rows[-1]['elapsed_s']-.5]
+        result['mean_leg_lag_50pct_ms'] = round(statistics.mean(lagvals),2)
+    upper = [r for r in rows if r['phase']=='upper_hold']
+    final = [r for r in rows if r['phase']=='final_hold' and r['elapsed_s']>=rows[-1]['elapsed_s']-.5]
     for name,segment,target in [('upper_hold',upper,cfg.distance_mm),('final_hold',final,0)]:
         if segment:
-            e=[r[f'actual_{col}_mm']-init-target for r in segment]
-            result[f'{name}_mean_error_mm']=round(statistics.mean(e),4)
-            result[f'{name}_peak_abs_error_mm']=round(max(map(abs,e)),4)
+            e = [r[f'actual_{col}_mm']-init-target for r in segment]
+            result[f'{name}_mean_error_mm'] = round(statistics.mean(e),4)
+            result[f'{name}_peak_abs_error_mm'] = round(max(map(abs,e)),4)
     return result
 
 
@@ -156,7 +157,7 @@ def plot_result(rows, cfg, png_path):
     a1.plot(times,ref,label='Streamed EGM reference',linewidth=1.9)
     a1.plot(times,actual,label='ABB actual TCP feedback',linewidth=1.6)
     a1.set_ylabel(f'Delta {cfg.axis.upper()} (mm)')
-    a1.set_title(f'EGM {cfg.profile}: LP={cfg.lp} Hz, MSD={cfg.max_devi} deg/s, PPgain={cfg.pp_gain} (labels)')
+    a1.set_title(f'EGM {cfg.profile}: LP={cfg.lp} Hz, MSD={cfg.max_devi} deg/s, PPgain={cfg.pp_gain}, SR={cfg.sample_rate} ms (labels)')
     a1.legend()
     a2.plot(times,[r-a for r,a in zip(ref,actual)],linewidth=1.3)
     a2.axhline(0,linestyle=':',linewidth=1)
@@ -177,7 +178,7 @@ def main():
     ap.add_argument('--axis',choices=['x','y','z'],default='z')
     ap.add_argument('--distance',type=float,default=20.0,dest='distance_mm',help='Signed distance in mm, max abs 30')
     ap.add_argument('--move',type=float,default=1.0,help='Smooth move duration (s); stress mode >= 0.5')
-    ap.add_argument('--profile',choices=['baseline','stress'],default='baseline',help='Stress repeats rapid reversals with limited displacement')
+    ap.add_argument('--profile',choices=['baseline','stress'],default='stress',help='Stress repeats rapid reversals with limited displacement')
     ap.add_argument('--cycles',type=int,default=None,help='Complete up/down cycles (baseline=1, stress=3 by default)')
     ap.add_argument('--warmup',type=float,default=2.0,help='Initial feedback/hold seconds, >= 2')
     ap.add_argument('--dwell',type=float,default=2.0,help='Upper hold seconds; stress >= 0.25s, baseline >= 1s')
@@ -186,8 +187,9 @@ def main():
     ap.add_argument('--output',default='EGM_test')
     ap.add_argument('--lp',type=str,default='10',help='Label for current RAPID LP bandwidth; does not set RAPID')
     ap.add_argument('--max-devi',type=str,default='40',help='Label for RAPID max speed deviation; does not set RAPID')
-    ap.add_argument('--pp-gain',type=str,default='5',help='Label for current External Motion Interface Data Proportional Position Gain; does not change controller configuration')
-    cfg=ap.parse_args()
+    ap.add_argument('--pp-gain',type=str,default='12',help='Label for current External Motion Interface Data Proportional Position Gain; does not change controller configuration')
+    ap.add_argument('--sample-rate',type=int,choices=[4,8,12,16,20,24,28,32],default=16,help='RAPID EGM SampleRate label in ms; does not change RAPID')
+    cfg = ap.parse_args()
     if cfg.cycles is None: cfg.cycles = 3 if cfg.profile=='stress' else 1
     if cfg.profile=='stress' and cfg.move==1.0: cfg.move=0.5
     if cfg.profile=='stress' and cfg.dwell==2.0: cfg.dwell=0.35
@@ -204,7 +206,7 @@ def main():
     print('Expected EGM \\Tool/\\WObj and coordinate frame: same as current Direct EGM routine.')
     print(f'Profile: axis={cfg.axis.upper()} delta={cfg.distance_mm:+g} mm; '
           f'up={cfg.move:g}s hold={cfg.dwell:g}s down={cfg.move:g}s cycles={cfg.cycles}.')
-    print('Controller parameter labels (NOT changed by script): LP=',cfg.lp,'MaxSpeedDeviation=',cfg.max_devi,'PPgain=',cfg.pp_gain)
+    print('Controller parameter labels (NOT changed by script): LP=',cfg.lp,'MaxSpeedDeviation=',cfg.max_devi,'PPgain=',cfg.pp_gain,'SampleRate=',cfg.sample_rate)
     print('Start EGMRunPose in RobotStudio Virtual Controller; the script will wait for feedback.')
     sock = socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
@@ -222,7 +224,7 @@ def main():
     idx = 'xyz'.index(cfg.axis)
     outdir = Path(cfg.output)
     outdir.mkdir(parents=True,exist_ok=True)
-    stem = f'EGM_{datetime.now().strftime("%Y%m%d_%H%M%S")}_response_{cfg.profile}_{cfg.axis}_LP{cfg.lp}_MSD{cfg.max_devi}_PPG{cfg.pp_gain}'
+    stem = f'EGM_{datetime.now().strftime("%Y%m%d_%H%M%S")}_response_{cfg.profile}_{cfg.axis}_LP{cfg.lp}_MSD{cfg.max_devi}_PPG{cfg.pp_gain}_SR{cfg.sample_rate}'
     csvpath = outdir / (stem+'.csv')
     pngpath = outdir / (stem+'.png')
     txtpath = outdir / (stem+'_summary.txt')
@@ -232,63 +234,63 @@ def main():
     try:
         while True:
             try:
-                raw,peer=sock.recvfrom(4096)
+                raw,peer = sock.recvfrom(4096)
             except socket.timeout:
                 if start is None:
                     if time.monotonic()-wait_started > 30:
-                        aborted_reason='No EGM feedback in 30 s'
+                        aborted_reason = 'No EGM feedback in 30 s'
                         break
                     continue
-                aborted_reason='No EGM feedback > 200 ms; command stream interrupted'
+                aborted_reason = 'No EGM feedback > 200 ms; command stream interrupted'
                 break
-            t=time.monotonic()
+            t = time.monotonic()
             if peer[0]!='127.0.0.1':
                 continue
             if peer_locked is not None and peer!=peer_locked:
-                aborted_reason='EGM peer changed'
+                aborted_reason = 'EGM peer changed'
                 break
             try:
-                parsed=parse_robot(raw)
+                parsed = parse_robot(raw)
             except Exception:
                 continue
             if parsed is None:
                 continue
-            pos, quat, motor, mci, rapid, joints=parsed
+            pos, quat, motor, mci, rapid, joints = parsed
             if motor == egm_pb2.EgmMotorState.MOTORS_OFF or mci == egm_pb2.EgmMCIState.MCI_ERROR:
-                aborted_reason='Motors off or EGM error'
+                aborted_reason = 'Motors off or EGM error'
                 break
             if peer_locked is None:
-                peer_locked=peer
-                initial=list(pos)
-                quat0=list(quat)
-                start=t
+                peer_locked = peer
+                initial = list(pos)
+                quat0 = list(quat)
+                start = t
                 print('[TEST] Connected, initial TCP (mm):', [round(v,2) for v in pos], 'peer:',peer)
-            elapsed=t-start
+            elapsed = t-start
             if last_rx is not None and t-last_rx > 0.2:
-                aborted_reason='Feedback gap > 200 ms'
+                aborted_reason = 'Feedback gap > 200 ms'
                 break
-            last_rx=t
-            last_pos=list(pos)
-            offset,phase,cycle=profile(elapsed,cfg.warmup,cfg.move,cfg.dwell,cfg.settle,cfg.distance_mm,cfg.cycles)
-            target=list(initial)
+            last_rx = t
+            last_pos = list(pos)
+            offset,phase,cycle = profile(elapsed,cfg.warmup,cfg.move,cfg.dwell,cfg.settle,cfg.distance_mm,cfg.cycles)
+            target = list(initial)
             target[idx] += offset
             # Hold fixed initial quaternion, not the varying feedback quaternion.
-            seq+=1
+            seq += 1
             send_pose(sock,peer,seq,target,quat0)
-            record={'pp_gain_label':cfg.pp_gain,'elapsed_s':round(elapsed,6),'phase':phase,'cycle':cycle,'rx_interval_ms':round(1000*(t-(rows[-1]['t_mono'])) ,3) if rows else 0.0,
-                    't_mono':t,'egm_seq':seq,
-                    'mci_state':mci,'motor_state':motor,'rapid_state':rapid,
-                    'max_joint_abs_deg':max(map(abs,joints[:6])) if len(joints)>=6 else None}
+            record = {'pp_gain_label':cfg.pp_gain,'sample_rate_ms_label':cfg.sample_rate,'elapsed_s':round(elapsed,6),'phase':phase,'cycle':cycle,
+                      'rx_interval_ms':round(1000*(t-rows[-1]['t_mono']),3) if rows else 0.0,
+                      't_mono':t,'egm_seq':seq,'mci_state':mci,'motor_state':motor,'rapid_state':rapid,
+                      'max_joint_abs_deg':max(map(abs,joints[:6])) if len(joints)>=6 else None}
             for i,ax in enumerate('xyz'):
-                record[f'ref_{ax}_mm']=target[i]
-                record[f'actual_{ax}_mm']=pos[i]
+                record[f'ref_{ax}_mm'] = target[i]
+                record[f'actual_{ax}_mm'] = pos[i]
             rows.append(record)
             if len(rows)%125 == 0:
                 print(f'[TEST] {elapsed:5.2f}s {phase:12s} ref Δ{cfg.axis.upper()}={offset:+6.2f} mm  actual Δ{cfg.axis.upper()}={pos[idx]-initial[idx]:+6.2f} mm')
             if elapsed >= total:
                 break
     except KeyboardInterrupt:
-        aborted_reason='Interrupted by user'
+        aborted_reason = 'Interrupted by user'
     finally:
         # If still receiving, send one last hold-at-current-feedback reference.
         # This is not an emergency stop. The VC remains subject to RAPID EGM state.
@@ -299,14 +301,14 @@ def main():
     if not rows:
         print('[TEST]',aborted_reason or 'No data')
         return
-    keys=[k for k in rows[0] if k!='t_mono']
+    keys = [k for k in rows[0] if k!='t_mono']
     with open(csvpath,'w',newline='',encoding='utf-8') as file:
-        writer=csv.DictWriter(file,fieldnames=keys)
+        writer = csv.DictWriter(file,fieldnames=keys)
         writer.writeheader()
         writer.writerows([{k:r[k] for k in keys} for r in rows])
-    summary=summarize(rows,cfg)
+    summary = summarize(rows,cfg)
     if aborted_reason:
-        summary['aborted']=aborted_reason
+        summary['aborted'] = aborted_reason
     with open(txtpath,'w',encoding='utf-8') as f:
         for k,v in summary.items(): f.write(f'{k}: {v}\n')
     try:
