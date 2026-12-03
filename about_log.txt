@@ -8,3 +8,6 @@ PB_20261202_175757: max devi = 50
 PB_20261202_222452: LP filter = 10 
 PB_20261202_222619: LP filter = 20 
 => Chốt LP filter = 10 
+
+PB_20261203_154052: PP gain = 8 
+PB_20261203_154310: PP gain = 7

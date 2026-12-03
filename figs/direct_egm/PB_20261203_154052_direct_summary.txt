@@ -1,0 +1,59 @@
+DIRECT EGM EVALUATION: logs\PB_20261203_154052_direct_met.csv
+Samples=8077 active=4794 duration=32.29s
+Active duration=19.14s
+NOTE: Apparent motion lag is NOT exposure-to-robot latency.
+
+[ALL]
+perception_ms: mean=5.33 median=5.33 p95=7.20 max=12.62
+vision_age_ms: mean=33.80 median=48.21 p95=58.82 max=73.90
+egm_rx_interval_ms: mean=4.00 median=0.93 p95=30.96 max=81.83
+egm_packet_process_ms: mean=1.11 median=0.39 p95=6.48 max=37.05
+target_ref_gap_mm: mean=1.47 median=0.00 p95=7.71 max=15.20
+ref_follow_error_mm: mean=2.97 median=0.36 p95=11.72 max=16.12
+raw_target_error_mm: mean=4.43 median=0.40 p95=19.01 max=27.81
+actual_speed_mm_s: mean=76.86 median=5.94 p95=378.79 max=1189.42
+ref_speed_mm_s: mean=36.21 median=26.20 p95=106.28 max=270.97
+command_speed_mm_s: mean=28.74 median=21.39 p95=77.77 max=93.65
+
+[ACTIVE]
+perception_ms: mean=5.82 median=5.77 p95=7.46 max=12.62
+vision_age_ms: mean=32.04 median=47.96 p95=56.97 max=67.02
+egm_rx_interval_ms: mean=3.99 median=0.99 p95=30.04 max=81.83
+egm_packet_process_ms: mean=1.26 median=0.49 p95=6.71 max=37.05
+target_ref_gap_mm: mean=2.48 median=0.75 p95=8.93 max=15.20
+ref_follow_error_mm: mean=5.00 median=3.59 p95=12.77 max=16.12
+raw_target_error_mm: mean=7.47 median=5.02 p95=21.37 max=27.81
+actual_speed_mm_s: mean=129.33 median=44.15 p95=451.76 max=1189.42
+ref_speed_mm_s: mean=36.21 median=26.20 p95=106.28 max=270.97
+command_speed_mm_s: mean=28.74 median=21.39 p95=77.77 max=93.65
+
+[TIMING — SPACE ACTIVE, ms]
+Metric                             Mean    Median       P95       Max       N
+-----------------------------------------------------------------------------
+Perception measured span           5.82      5.77      7.46     12.62    4794
+Published pose age                32.04     47.96     56.97     67.02    4794
+EGM inter-arrival interval         3.99      0.99     30.04     81.83    4794
+EGM Python processing              1.26      0.49      6.71     37.05    4794
+NOTE: No fixed 40/100 ms event thresholds or inferred statistical outlier flags.
+NOTE: Perception span does not establish full MediaPipe inference latency.
+
+[ACTIVE RMSE, mm]
+raw_target_error_mm: 10.486
+target_ref_gap_mm: 4.008
+ref_follow_error_mm: 6.797
+raw_actual_x: 0.810
+ref_actual_x: 0.555
+raw_actual_y: 4.984
+ref_actual_y: 3.235
+raw_actual_z: 9.190
+ref_actual_z: 5.953
+
+[SPACE release] 2 events; displacement window 500ms
+t=80476.895, net=0.23mm path=0.26mm coverage=490ms
+t=80488.496, net=0.20mm path=0.23mm coverage=475ms
+
+[Apparent target-to-actual motion lag]
+220 ms, corr=0.76, dominant axis=Z
+220 ms, corr=0.83, dominant axis=Z
+
+[Vision] 624/625 valid frames
