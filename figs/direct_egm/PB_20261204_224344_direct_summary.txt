@@ -1,0 +1,33 @@
+DIRECT EGM EVALUATION: logs\PB_20261204_224344_direct_met.csv
+Samples=6974 active=5099 duration=27.91s
+
+[TIMING / PROFILING]
+Metric                            Mean (ms)     Std (ms)       N
+------------------------------------------------------------------
+Camera frame interval                 55.72         3.91     608
+Vision processing time                62.28         3.50     365
+EGM Python processing                  1.25         3.73    5099
+Raw hand -> TCP motion lag          570.00*          N/A       2
+Effective camera delivery rate: 17.95 FPS
+NOTE: Raw-hand motion lag is an xcorr estimate (not true exposure-to-robot latency); * means preliminary.
+NOTE: Processing times are not additive. EGM Python time excludes controller response.
+
+[RAW HAND MOTION LAG — DIAGNOSTICS]
+Status=PRELIMINARY; timestamp=frame_received_mono_s; accepted=0
+Segment 1: lag=570.0 ms corr=0.9836 peak_width=120.0 ms injection=100.0 ms status=LOW_CONFIDENCE
+Segment 2: lag=570.0 ms corr=0.9829 peak_width=130.0 ms injection=100.0 ms status=LOW_CONFIDENCE
+
+[ACTIVE RMSE, mm]
+raw_target_error_mm: 10.980
+target_ref_gap_mm: 4.029
+ref_follow_error_mm: 7.301
+raw_actual_x: 0.830
+ref_actual_x: 0.589
+raw_actual_y: 5.284
+ref_actual_y: 3.490
+raw_actual_z: 9.590
+ref_actual_z: 6.385
+
+[SPACE RELEASE] 2 events
+t=192251.024, net=0.14 mm, max=0.16 mm, path=0.17 mm
+t=192262.492, net=0.15 mm, max=0.15 mm, path=0.16 mm

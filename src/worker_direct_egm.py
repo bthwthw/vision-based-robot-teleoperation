@@ -211,6 +211,31 @@ class DirectEgmWorker:
                 frame_recv = None if pose is None else pose.get('frame_received_mono')
                 vision_publish = None if pose is None else pose.get('vision_publish_mono')
                 target_error = float(np.linalg.norm(raw_target-xyz)*1000)
+
+                header = msg.header if msg.HasField('header') else None
+                planned = msg.planned if msg.HasField('planned') else None
+                planned_pos = planned.cartesian.pos if planned is not None and planned.HasField('cartesian') and planned.cartesian.HasField('pos') else None
+                feedback_clock = fb.time if fb.HasField('time') else None
+                planned_clock = planned.time if planned is not None and planned.HasField('time') else None
+
+                diag = {
+                    'vision_mp_timestamp_ms':None if pose is None else pose.get('mp_timestamp_ms'),
+                    'vision_mp_submit_mono_s':None if pose is None else pose.get('mp_submit_mono'),
+                    'vision_mp_callback_mono_s':None if pose is None else pose.get('mp_callback_mono'),
+                    'vision_rs_color_frame_no':None if pose is None else pose.get('rs_color_frame_no'),
+                    'vision_rs_depth_frame_no':None if pose is None else pose.get('rs_depth_frame_no'),
+                    'abb_seqno':header.seqno if header is not None and header.HasField('seqno') else None,
+                    'abb_header_tm_ms':header.tm if header is not None and header.HasField('tm') else None,
+                    'abb_feedback_sec':feedback_clock.sec if feedback_clock is not None else None,
+                    'abb_feedback_usec':feedback_clock.usec if feedback_clock is not None else None,
+                    'abb_planned_sec':planned_clock.sec if planned_clock is not None else None,
+                    'abb_planned_usec':planned_clock.usec if planned_clock is not None else None,
+                    'abb_planned_x_mm':planned_pos.x if planned_pos is not None else None,
+                    'abb_planned_y_mm':planned_pos.y if planned_pos is not None else None,
+                    'abb_planned_z_mm':planned_pos.z if planned_pos is not None else None,
+                    'abb_utilization_rate':msg.utilizationRate if msg.HasField('utilizationRate') else None,
+                }
+
                 metrics.push({
                     't_mono_s': t,'event': event,'clutch_active': int(pressed),
                     'armed': int(anchored and not inhibit),'inhibit':int(inhibit),'reason':reason,
@@ -234,6 +259,7 @@ class DirectEgmWorker:
                     **{f'q{i+1}_deg':float(joints[i]) for i in range(6)},
                     'mci_state':mci,'rapid_state':rapid,
                     'motor_state':int(msg.motorState.state) if msg.HasField('motorState') else -1,
+                    **diag,
                     'seq':seq,'dropped_rows':metrics.dropped,
                 })
                 last_actual = xyz.copy()

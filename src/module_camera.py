@@ -45,9 +45,11 @@ class RealSenseNode:
 
         self.last_hw_timestamp = 0
         self.timestamp_offset = 0
+        self.last_color_frame_number = None
+        self.last_depth_frame_number = None
 
-    def get_frames(self):
-        success, frames = self.pipeline.try_wait_for_frames(timeout_ms=5000)
+    def get_frames(self, timeout_ms=5000):
+        success, frames = self.pipeline.try_wait_for_frames(timeout_ms=timeout_ms)
         if not success:
             return None, None, None, None
 
@@ -56,7 +58,12 @@ class RealSenseNode:
         color_frame = aligned_frames.get_color_frame()
 
         if not depth_frame or not color_frame:
+            self.last_color_frame_number = None
+            self.last_depth_frame_number = None
             return None, None, None, None
+
+        self.last_color_frame_number = int(color_frame.get_frame_number())
+        self.last_depth_frame_number = int(depth_frame.get_frame_number())
 
         filtered_depth = depth_frame
         

@@ -1,5 +1,7 @@
 import time
 import cv2
+import os
+import csv
 import pyrealsense2 as rs
 
 from src.module_camera import RealSenseNode
@@ -25,6 +27,15 @@ class PerceptionWorker:
         
         camera = RealSenseNode(playback_file=self.sys.playback_file)
         tracker = HandTrackerNode(model_path='model/gesture_recognizer.task')
+        pending = {}
+        last_result_timestamp_ms = -1
+        matched_results = unmatched_results = evicted_frames = 0
+        os.makedirs('logs', exist_ok=True)
+        camera_log = open(os.path.join('logs', f'{self.sys.log_prefix}_camera_timing.csv'), 'w', newline='', encoding='utf-8')
+        camera_writer = csv.writer(camera_log)
+        camera_writer.writerow(['frame_index','frame_received_mono_s','frame_interval_ms','rs_color_frame_no','rs_depth_frame_no'])
+        last_camera_frame_mono = None
+        camera_frame_count = 0
         
         tcp_filter = Position3DFilter(min_cutoff=0.005, beta=20.0, cutoff_max=15.0, reject_max_jump_mps=2.18, slew_limit_mps=1.0)
         debouncer = GestureDebouncer(min_score=0.7, press_s=0.15, release_s=0.0,
@@ -32,13 +43,45 @@ class PerceptionWorker:
         
         try:
             while self.sys.is_running:
-                color_img, depth_frame, depth_arr, timestamp = camera.get_frames()
+                
+                color_img, depth_frame, depth_arr, timestamp = camera.get_frames(timeout_ms=10)
                 frame_received_mono = time.perf_counter()
-                if color_img is None:
+
+                if color_img is not None:
+                    camera_frame_count += 1
+                    camera_interval_ms = None if last_camera_frame_mono is None else (frame_received_mono-last_camera_frame_mono)*1000
+                    camera_writer.writerow([camera_frame_count, frame_received_mono, camera_interval_ms, camera.last_color_frame_number, camera.last_depth_frame_number])
+                    last_camera_frame_mono = frame_received_mono
+                    submit_mono = time.perf_counter()
+                    mp_ts = tracker.recognize_async(color_img, timestamp)
+                    pending[mp_ts] = (color_img, depth_frame, depth_arr, timestamp, frame_received_mono, submit_mono, camera.last_color_frame_number, camera.last_depth_frame_number)
+                    if len(pending) > 8:
+                        pending.pop(next(iter(pending)))
+                        evicted_frames += 1
+
+                match = tracker.pop_result()
+                if match is None:
+                    time.sleep(.002)
                     continue
+
+                matched_ts, result, callback_mono = match
+                context = pending.pop(matched_ts, None)
+
+                if context is None or matched_ts <= last_result_timestamp_ms:
+                    unmatched_results += 1
+                    continue
+
+                color_img, depth_frame, depth_arr, timestamp, frame_received_mono, submit_mono, color_no, depth_no = context
+
+                if time.perf_counter()-frame_received_mono > .20:
+                    unmatched_results += 1
+                    continue
+
+                matched_results += 1
+                last_result_timestamp_ms = matched_ts
                 t_s = timestamp / 1000.0
 
-                tracker.recognize_async(color_img, timestamp)
+                tracker.set_result(result)
                 color_img = tracker.draw_skeleton(color_img)
                 landmarks = tracker.get_all_landmarks_pixel(color_img)
                 gesture_raw, gesture_score = tracker.get_gesture()
@@ -56,7 +99,12 @@ class PerceptionWorker:
                         gripper_state = GESTURE_GRIPPER[confirmed]
 
                 log_data_dict = {
-                    "frame_timestamp_s": t_s,
+                    "wall_time_s": time.time(), "frame_timestamp_s": t_s,
+                    "frame_received_mono_s": frame_received_mono,
+                    "vision_processing_ms": None,
+                    "mp_timestamp_ms": matched_ts, "mp_submit_mono_s": submit_mono, "mp_callback_mono_s": callback_mono,
+                    "mp_callback_latency_ms": (callback_mono-submit_mono)*1000,
+                    "rs_color_frame_no": color_no, "rs_depth_frame_no": depth_no,
                     "raw_pos": None, "filt_pos": None,
                     "gesture_raw": gesture_raw, "gesture_score": gesture_score,
                     "rot_cmd": rot_cmd, "gripper_state": gripper_state,
@@ -91,11 +139,16 @@ class PerceptionWorker:
                         cv2.putText(color_img, f"TCP: X:{P_TCP_3D[0]:.3f} Y:{P_TCP_3D[1]:.3f} Z:{P_TCP_3D[2]:.3f} m", (20, 50), 
                                     cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2, cv2.LINE_AA)
 
+                        pose_publish_mono = time.perf_counter()
+                        log_data_dict['vision_processing_ms'] = (pose_publish_mono-frame_received_mono)*1000
                         pose_data = {"position": P_TCP_3D, "rot_cmd": rot_cmd, "gripper": gripper_state,
-                                     "frame_received_mono": frame_received_mono,
-                                     "vision_publish_mono": time.perf_counter(),
-                                     "camera_frame_timestamp_ms": timestamp}
+                                    "frame_received_mono": frame_received_mono,
+                                    "vision_publish_mono": pose_publish_mono,
+                                    "camera_frame_timestamp_ms": timestamp, "mp_timestamp_ms": matched_ts,
+                                    "mp_submit_mono": submit_mono, "mp_callback_mono": callback_mono,
+                                    "rs_color_frame_no": color_no, "rs_depth_frame_no": depth_no}
                         self.sys.shared_pose.write(pose_data, t_s)
+
                     else:
                         cv2.putText(color_img, "[Perception WARN]: NO TCP DEPTH", (20, 50), 
                                     cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2, cv2.LINE_AA)
@@ -112,5 +165,8 @@ class PerceptionWorker:
 
         finally:
             print("[Perception] Closing ...")
+            print(f"[Perception] Matched={matched_results}, Unmatched callbacks={unmatched_results}, Evicted frames={evicted_frames}")
             tracker.close()
+            camera_log.close()
             camera.stop()
+            

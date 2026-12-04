@@ -16,6 +16,11 @@ FIELDS = [
     'command_speed_mm_s','actual_speed_mm_s','ref_speed_mm_s',
     'q1_deg','q2_deg','q3_deg','q4_deg','q5_deg','q6_deg',
     'mci_state','rapid_state','motor_state','seq','dropped_rows',
+    'vision_mp_timestamp_ms','vision_mp_submit_mono_s','vision_mp_callback_mono_s',
+    'vision_rs_color_frame_no','vision_rs_depth_frame_no',
+    'abb_seqno','abb_header_tm_ms','abb_feedback_sec','abb_feedback_usec',
+    'abb_planned_sec','abb_planned_usec',
+    'abb_planned_x_mm','abb_planned_y_mm','abb_planned_z_mm','abb_utilization_rate',
 ]
 
 class EgmMetricsLogger:

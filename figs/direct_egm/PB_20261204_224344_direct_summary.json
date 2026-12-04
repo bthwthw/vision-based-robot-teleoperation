@@ -1,0 +1,262 @@
+{
+  "source": "logs\\PB_20261204_224344_direct_met.csv",
+  "samples": 6974,
+  "active_samples": 5099,
+  "duration_s": 27.909,
+  "active_duration_s": 20.307712500012713,
+  "all": {
+    "perception_ms": {
+      "n": 6974,
+      "mean": 61.76811952997843,
+      "median": 61.08849999145605,
+      "p95": 69.6264999860432,
+      "max": 77.17539998702705
+    },
+    "vision_age_ms": {
+      "n": 6974,
+      "mean": 30.25852099213601,
+      "median": 46.414399999775924,
+      "p95": 57.01773499022238,
+      "max": 68.88000000617467
+    },
+    "egm_rx_interval_ms": {
+      "n": 6973,
+      "mean": 4.0024296572506985,
+      "median": 0.9777999948710204,
+      "p95": 30.35664000781251,
+      "max": 59.35679998947308
+    },
+    "egm_packet_process_ms": {
+      "n": 6974,
+      "mean": 1.2014292227595074,
+      "median": 0.43059999006800354,
+      "p95": 3.82766001275674,
+      "max": 36.5303999860771
+    },
+    "target_ref_gap_mm": {
+      "n": 6974,
+      "mean": 1.7859470592907547,
+      "median": 0.05697332855390825,
+      "p95": 8.186651073412131,
+      "max": 15.188657174943575
+    },
+    "ref_follow_error_mm": {
+      "n": 6974,
+      "mean": 3.786489274510927,
+      "median": 0.6299259723665049,
+      "p95": 13.261242475045176,
+      "max": 18.373058582274098
+    },
+    "raw_target_error_mm": {
+      "n": 6974,
+      "mean": 5.557177366066492,
+      "median": 0.7056986894899497,
+      "p95": 20.994882798287694,
+      "max": 29.843131429085297
+    },
+    "actual_speed_mm_s": {
+      "n": 6973,
+      "mean": 87.2878460822983,
+      "median": 11.505397342204049,
+      "p95": 389.9220258070692,
+      "max": 1099.221332390788
+    },
+    "ref_speed_mm_s": {
+      "n": 5095,
+      "mean": 33.15875172689287,
+      "median": 12.664293517366762,
+      "p95": 99.9705634582344,
+      "max": 285.9832465955815
+    },
+    "command_speed_mm_s": {
+      "n": 5099,
+      "mean": 26.841672713312978,
+      "median": 11.6443535217393,
+      "p95": 76.84764210755785,
+      "max": 91.79660974852746
+    }
+  },
+  "active": {
+    "perception_ms": {
+      "n": 5099,
+      "mean": 62.43147293602775,
+      "median": 61.58399998093955,
+      "p95": 70.52049998310395,
+      "max": 77.17539998702705
+    },
+    "vision_age_ms": {
+      "n": 5099,
+      "mean": 29.10139980393479,
+      "median": 40.90369999175891,
+      "p95": 57.02548002009278,
+      "max": 68.88000000617467
+    },
+    "egm_rx_interval_ms": {
+      "n": 5099,
+      "mean": 3.983013453619346,
+      "median": 1.0150999878533185,
+      "p95": 30.148169983294764,
+      "max": 59.35679998947308
+    },
+    "egm_packet_process_ms": {
+      "n": 5099,
+      "mean": 1.2496457735749513,
+      "median": 0.4912000149488449,
+      "p95": 6.5061899833381,
+      "max": 35.91530001722276
+    },
+    "target_ref_gap_mm": {
+      "n": 5099,
+      "mean": 2.442674012844425,
+      "median": 0.5122607946897144,
+      "p95": 8.852746952074044,
+      "max": 15.188657174943575
+    },
+    "ref_follow_error_mm": {
+      "n": 5099,
+      "mean": 5.178853932229693,
+      "median": 2.3456727262136248,
+      "p95": 13.794530737860523,
+      "max": 18.373058582274098
+    },
+    "raw_target_error_mm": {
+      "n": 5099,
+      "mean": 7.600657962531423,
+      "median": 3.3519517694604426,
+      "p95": 22.559985889295206,
+      "max": 29.843131429085297
+    },
+    "actual_speed_mm_s": {
+      "n": 5099,
+      "mean": 119.29376114419576,
+      "median": 30.88300608419921,
+      "p95": 423.3211764075707,
+      "max": 1099.221332390788
+    },
+    "ref_speed_mm_s": {
+      "n": 5097,
+      "mean": 33.14574064126333,
+      "median": 12.651846481565132,
+      "p95": 99.96903040565962,
+      "max": 285.9832465955815
+    },
+    "command_speed_mm_s": {
+      "n": 5099,
+      "mean": 26.841672713312978,
+      "median": 11.6443535217393,
+      "p95": 76.84764210755785,
+      "max": 91.79660974852746
+    }
+  },
+  "rmse_active_mm": {
+    "raw_target_error_mm": 10.980476233054086,
+    "target_ref_gap_mm": 4.029498202591415,
+    "ref_follow_error_mm": 7.300689323704745,
+    "raw_actual_x": 0.8299050479456319,
+    "ref_actual_x": 0.5891021088061289,
+    "raw_actual_y": 5.283838826249289,
+    "ref_actual_y": 3.490269836722744,
+    "raw_actual_z": 9.589742602086908,
+    "ref_actual_z": 6.38522041698797
+  },
+  "release_events": [
+    {
+      "t_s": 192251.024,
+      "net_displacement_500ms_mm": 0.143,
+      "max_displacement_500ms_mm": 0.156,
+      "path_length_500ms_mm": 0.172,
+      "coverage_ms": 498.9
+    },
+    {
+      "t_s": 192262.492,
+      "net_displacement_500ms_mm": 0.146,
+      "max_displacement_500ms_mm": 0.152,
+      "path_length_500ms_mm": 0.161,
+      "coverage_ms": 490.5
+    }
+  ],
+  "vision": {
+    "file": "logs\\PB_20261204_224344_direct_vision.csv",
+    "frames": 608,
+    "valid_hand_frames": 608,
+    "valid_fraction": 1.0,
+    "frame_interval_ms": {
+      "n": 604,
+      "mean": 55.723510435874886,
+      "median": 65.99998474121094,
+      "p95": 67.0003890991211,
+      "max": 101.00007057189941
+    },
+    "frame_rate_median_hz": 15.151518654451927
+  },
+  "raw_hand_motion_lag": {
+    "status": "PRELIMINARY",
+    "accepted_mean_ms": null,
+    "candidate_mean_ms": 570.0,
+    "n_accepted": 0,
+    "n_candidates": 2,
+    "timestamp_source": "frame_received_mono_s",
+    "segments": [
+      {
+        "duration_s": 10.05,
+        "status": "LOW_CONFIDENCE",
+        "mapping_rmse_mm": 0.0,
+        "lag_ms": 570.0,
+        "corr": 0.9836,
+        "peak_width_ms": 120.0,
+        "boundary": false,
+        "frames": 181,
+        "max_frame_gap_ms": 68.7,
+        "injected_100ms_recovers_ms": 100.0
+      },
+      {
+        "duration_s": 10.26,
+        "status": "LOW_CONFIDENCE",
+        "mapping_rmse_mm": 0.0,
+        "lag_ms": 570.0,
+        "corr": 0.9829,
+        "peak_width_ms": 130.0,
+        "boundary": false,
+        "frames": 182,
+        "max_frame_gap_ms": 71.4,
+        "injected_100ms_recovers_ms": 100.0
+      }
+    ],
+    "settings": {
+      "gain": 1.5,
+      "step_ms": 10,
+      "zero_phase_lowpass_hz": 3,
+      "max_lag_ms": 1000
+    },
+    "note": "Estimated effective motion lag; not direct exposure-to-actuation latency."
+  },
+  "timing": {
+    "metrics": {
+      "camera_frame_interval_ms": {
+        "n": 608,
+        "mean_ms": 55.722,
+        "std_ms": 3.913
+      },
+      "vision_processing_ms": {
+        "n": 365,
+        "mean_ms": 62.28,
+        "std_ms": 3.498
+      },
+      "egm_python_processing_ms": {
+        "n": 5099,
+        "mean_ms": 1.25,
+        "std_ms": 3.732
+      },
+      "raw_hand_to_tcp_motion_lag_ms": {
+        "n": 2,
+        "mean_ms": 570.0,
+        "std_ms": null,
+        "status": "PRELIMINARY"
+      }
+    },
+    "camera_delivery_fps": 17.95,
+    "note": "Processing times are not additive; motion lag is xcorr-derived and may be low confidence."
+  },
+  "missing_input_files": [],
+  "dropped_rows_last": 0
+}

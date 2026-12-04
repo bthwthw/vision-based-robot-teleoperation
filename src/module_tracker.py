@@ -1,5 +1,7 @@
 import os
 import cv2
+import queue
+import time
 import mediapipe as mp
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
@@ -13,6 +15,7 @@ class HandTrackerNode:
         self.latest_result = None
         self._snap = None
         self.last_mp_timestamp = 0
+        self._result_queue = queue.Queue(maxsize=16)
 
         base_options = mp_python.BaseOptions(model_asset_path=model_path)
         options = vision.GestureRecognizerOptions(
@@ -34,19 +37,30 @@ class HandTrackerNode:
         ]
 
     def _internal_callback(self, result, output_image, timestamp_ms):
-        self.latest_result = result
+        item = (int(timestamp_ms), result, time.perf_counter())
+        try:
+            self._result_queue.put_nowait(item)
+        except queue.Full:
+            try: self._result_queue.get_nowait()
+            except queue.Empty: pass
+            self._result_queue.put_nowait(item)
 
     def recognize_async(self, bgr_image, timestamp_ms):
         if timestamp_ms <= self.last_mp_timestamp:
             timestamp_ms = self.last_mp_timestamp + 1
         self.last_mp_timestamp = timestamp_ms
-
         color_image_rgb = cv2.cvtColor(bgr_image, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=color_image_rgb)
         self.detector.recognize_async(mp_image, timestamp_ms)
+        return timestamp_ms
 
-        # one snapshot per frame so landmarks and gesture come from the same result
-        self._snap = self.latest_result
+    def pop_result(self):
+        try: return self._result_queue.get_nowait()
+        except queue.Empty: return None
+
+    def set_result(self, result):
+        self._snap = result
+
 
     def draw_skeleton(self, bgr_image):
         res = self._snap

@@ -8,7 +8,10 @@ FIELDS = [
     "wall_time_s", "frame_timestamp_s", "raw_x", "raw_y", "raw_z",
     "filt_x", "filt_y", "filt_z", "gesture_raw", "gesture_score",
     "rot_cmd", "gripper_state", "teleop_active",
-]
+    "frame_received_mono_s",
+    "mp_timestamp_ms", "mp_submit_mono_s", "mp_callback_mono_s", "mp_callback_latency_ms", 
+    "rs_color_frame_no", "rs_depth_frame_no",
+    "vision_processing_ms"]
 
 class DirectVisionLogger:
     def __init__(self, prefix, out_dir="logs"):
@@ -27,7 +30,16 @@ class DirectVisionLogger:
                "gesture_score": data.get("gesture_score"),
                "rot_cmd": data.get("rot_cmd"),
                "gripper_state": data.get("gripper_state"),
-               "teleop_active": int(bool(data.get("teleop_active"))),
+               "teleop_active": int(bool(data.get("teleop_active"),),),
+               "wall_time_s": data.get("wall_time_s"),
+               "frame_received_mono_s": data.get("frame_received_mono_s"),
+                "mp_timestamp_ms": data.get("mp_timestamp_ms"),
+                "mp_submit_mono_s": data.get("mp_submit_mono_s"),
+                "mp_callback_mono_s": data.get("mp_callback_mono_s"),
+                "mp_callback_latency_ms": data.get("mp_callback_latency_ms"),
+                "rs_color_frame_no": data.get("rs_color_frame_no"),
+                "rs_depth_frame_no": data.get("rs_depth_frame_no"),
+                "vision_processing_ms": data.get("vision_processing_ms"),
                }
         for prefix, pos in (("raw", raw),("filt", filt)):
             if pos is not None:
