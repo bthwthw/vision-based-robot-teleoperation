@@ -1,0 +1,19 @@
+{
+  "type": "RobotStudio VC-only deterministic X EGM probe",
+  "speed_mm_s": 80.0,
+  "distance_mm": 80.0,
+  "pairs": 3,
+  "ramp_abb_s": 0.25,
+  "plateau_abb_s": 0.75,
+  "max_acceleration_mm_s2": 600.0,
+  "intended_rapid": "EGM_Teleop.DirectPoseVirtual",
+  "intended_RAPID_LpFilter": 10,
+  "intended_RAPID_SampleRate": 4,
+  "intended_RAPID_MaxSpeedDeviation": 40,
+  "RAPID_setting_verification": "operator responsibility, NOT independently read from controller",
+  "start_controller_tm_ms": 1779335,
+  "ended_stage": "FINISHED",
+  "abort_reason": "",
+  "source_sha256": "533d81a365abce7908cb7b1bd968fd824b2e9d6a2f424dcab5591c5dfffb8138",
+  "csv": "logs\\VC_CONST_X_20261205_202941.csv"
+}

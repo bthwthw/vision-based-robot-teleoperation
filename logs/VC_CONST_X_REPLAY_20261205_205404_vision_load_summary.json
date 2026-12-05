@@ -1,0 +1,21 @@
+{
+  "test": "Recorded RealSense .db3 A/B: original EGM constant-X probe UNMODIFIED + original PerceptionWorker",
+  "vision_enabled": true,
+  "vision_source": "data\\nnew_back forth.db3",
+  "vision_model": "model/gesture_recognizer.task",
+  "vision_frames": 1611,
+  "vision_poses": 1611,
+  "internal_teleop_active_for_gesture_workload": true,
+  "vision_data_connected_to_egm_control": false,
+  "vision_wall_duration_s": 87.413,
+  "vision_average_fps_including_startup": 18.42972113330191,
+  "vision_median_rolling_fps_after_startup": 18.665225304118792,
+  "vision_worker_errors": [],
+  "vision_worker_alive_until_end": true,
+  "vision_operational_at_end_of_probe": true,
+  "EGM_control_script_sha256": "c0417d25fb19e11c51f2d4cd05ab2777cc1893568d33a06d660f03681b743d3f",
+  "EGM_csv": "logs\\VC_CONST_X_REPLAY_20261205_205404.csv",
+  "vision_timeline_csv": "logs\\VC_CONST_X_REPLAY_20261205_205404_vision_load.csv",
+  "clock": "time.perf_counter() in both EGM csv and vision timeline; shared PC monotonic timebase",
+  "warning": "A/B invalid if playback stalls/crashes. This tests recorded-vision workload, not live camera I/O or hand-driven robot motion."
+}

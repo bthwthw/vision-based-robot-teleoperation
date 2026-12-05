@@ -15,6 +15,7 @@ from tools.analyze_direct_egm_metrics import analyze_session
 
 # call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 
 
+PB = r'data\nnew_back forth.db3'
 BACKEND = "egm"  # Direct EGM only; interface remains unchanged
 
 user32 = ctypes.windll.user32
@@ -98,7 +99,7 @@ class TeleopSystem:
             print("[EGM METRICS] No metrics path found.")
 
 def main():
-    system = TeleopSystem(playback_file=r'data\nnew_ori.db3', backend=BACKEND)
+    system = TeleopSystem(playback_file=PB, backend=BACKEND)
     system.start_all()
 
     win_name = "Teleoperation Pipeline"
@@ -131,7 +132,12 @@ def main():
                     cv2.putText(display_frame, "INITIALIZING...", (x1 + 15, y1 + 32),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
                 else:
-                    if not system.teleop_active:
+                    if system.backend == 'egm' and not system.shared_egm.read_status().get('controller_ready', False):
+                        cv2.rectangle(display_frame, (x1, y1), (x2, y2), (100, 100, 100), cv2.FILLED)
+                        cv2.putText(display_frame, 'EGM NOT READY - CHECK ABB',
+                                    (x1 + 8, y1 + 32), cv2.FONT_HERSHEY_SIMPLEX,
+                                    0.60, (255, 255, 255), 2, cv2.LINE_AA)
+                    elif not system.teleop_active:
                         cv2.rectangle(display_frame, (x1, y1), (x2, y2), (0, 200, 0), cv2.FILLED)
                         cv2.putText(display_frame, "HOLD 'SPACE' TO START", (x1 + 20, y1 + 32),
                                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
@@ -150,8 +156,13 @@ def main():
                             egm_txt, egm_col = "EGM: LINK LOST - check controller event log", (0, 0, 255)
                         else:
                             egm_txt, egm_col = "EGM: waiting for controller", (0, 165, 255)
+                    elif not egm.get('controller_ready', False):
+                        reason = str(egm.get('controller_reason', 'EGM NOT RUNNING'))[:55]
+                        egm_txt, egm_col = 'EGM: NOT READY | ' + reason, (0, 0, 255)
+                    elif egm.get('needs_release'):
+                        egm_txt, egm_col = 'EGM: RELEASE SPACE AFTER CONTROLLER RESTART', (0, 165, 255)
                     elif not egm.get("armed"):
-                        egm_txt, egm_col = "EGM: not enabled / waiting for clutch", (0, 0, 255)
+                        egm_txt, egm_col = "EGM: ready | hold SPACE to control", (0, 165, 255)
                     else:
                         egm_txt, egm_col = f"EGM: linked | robot lag {egm.get('lead_mm', 0.0):.0f} mm | ref lag {egm.get('tgt_gap_mm', 0.0):.0f} mm", (0, 255, 0)
                     cv2.putText(display_frame, egm_txt, (20, 260),

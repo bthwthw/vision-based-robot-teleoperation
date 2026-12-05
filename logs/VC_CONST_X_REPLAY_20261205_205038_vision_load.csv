@@ -1,0 +1,4 @@
+pc_perf_counter_s,vision_frames,vision_poses,vision_fps_rolling_3s,vision_last_frame_age_ms,worker_alive,worker_error_count
+271847.6935484,0,0,0.0,,1,0
+271848.1964402,0,0,0.0,,1,0
+271848.7064664,0,0,0.0,,1,0
