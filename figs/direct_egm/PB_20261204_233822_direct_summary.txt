@@ -1,0 +1,50 @@
+DIRECT EGM EVALUATION: logs\PB_20261204_233822_direct_met.csv
+Samples=11810 active=6024 duration=60.05s
+
+[TIMING / PROFILING]
+Metric                            Mean (ms)     Std (ms)       N
+------------------------------------------------------------------
+Camera frame interval                 59.41         5.91    1007
+Vision processing time                68.12         6.19     502
+EGM Python processing                  2.21         4.95    6024
+Raw hand -> TCP motion lag           640.00          N/A       1
+Effective camera delivery rate: 16.83 FPS
+NOTE: Raw-hand motion lag is an xcorr estimate (not true exposure-to-robot latency); * means preliminary.
+NOTE: Processing times are not additive. EGM Python time excludes controller response.
+
+[RAW HAND MOTION LAG — DIAGNOSTICS]
+Status=ESTIMATED; timestamp=frame_received_mono_s; accepted=1
+Segment 1: lag=None ms corr=None peak_width=None ms injection=None ms status=SKIPPED
+Segment 2: lag=None ms corr=None peak_width=None ms injection=None ms status=SKIPPED
+Segment 3: lag=None ms corr=None peak_width=None ms injection=None ms status=SKIPPED
+Segment 4: lag=680.0 ms corr=0.8925 peak_width=120.0 ms injection=90.0 ms status=LOW_CONFIDENCE
+Segment 5: lag=None ms corr=None peak_width=None ms injection=None ms status=SKIPPED
+Segment 6: lag=None ms corr=None peak_width=None ms injection=None ms status=SKIPPED
+Segment 7: lag=640.0 ms corr=0.9079 peak_width=50.0 ms injection=100.0 ms status=ESTIMATE
+
+[ACTIVE RMSE, mm]
+raw_target_error_mm: 2.454
+target_ref_gap_mm: 1.564
+ref_follow_error_mm: 1.504
+raw_actual_x: 1.972
+ref_actual_x: 1.222
+raw_actual_y: 0.979
+ref_actual_y: 0.555
+raw_actual_z: 1.084
+ref_actual_z: 0.678
+
+[ROTATION — EGM POSE]
+Gesture-active samples: 4375; blocked: 0; tool axis samples: {'Z': 3740, 'X': 1707, 'Y': 577}
+angular_target_error_deg: mean=3.734 p95=6.601 max=7.929
+angular_ref_follow_error_deg: mean=3.178 p95=5.901 max=7.287
+angular_ref_speed_deg_s: mean=13.341 p95=21.390 max=25.189
+NOTE: Rotation commands use the current TCP-local X/Y/Z frame; ABB EGM Pose determines joint motion.
+
+[SPACE RELEASE] 7 events
+t=195523.409, net=0.35 mm, max=0.36 mm, path=0.42 mm
+t=195528.068, net=0.10 mm, max=0.12 mm, path=0.29 mm
+t=195531.029, net=0.17 mm, max=0.19 mm, path=0.21 mm
+t=195549.819, net=0.09 mm, max=0.10 mm, path=0.11 mm
+t=195554.456, net=0.13 mm, max=0.20 mm, path=0.46 mm
+t=195557.576, net=0.06 mm, max=0.10 mm, path=0.36 mm
+t=195564.424, net=0.09 mm, max=0.18 mm, path=0.50 mm

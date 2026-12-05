@@ -149,7 +149,7 @@ def analyze_session(csv_file, vision_file=None, out_dir='figs/direct_egm', make_
     if not required.issubset(egm.columns): raise ValueError(f'Incomplete EGM telemetry: {sorted(required-set(egm.columns))}')
     if egm.empty: print('[EGM EVALUATION] Empty EGM log'); return None
     for col in egm.columns:
-        if col not in ('event','reason'): egm[col] = pd.to_numeric(egm[col],errors='coerce')
+        if col not in ('event','reason','rotation_status','selected_tool_axis'): egm[col] = pd.to_numeric(egm[col],errors='coerce')
     egm = egm.sort_values('t_mono_s').reset_index(drop=True)
     active = egm[egm.armed.eq(1)].copy()
     continuous = egm.armed.eq(1) & egm.armed.shift(1).eq(1) & egm.event.fillna('').eq('') & egm.event.shift(1).fillna('').eq('')
@@ -169,6 +169,21 @@ def analyze_session(csv_file, vision_file=None, out_dir='figs/direct_egm', make_
     for axis in 'xyz':
         for prefix,label in [('raw_target','raw_actual'),('ref','ref_actual')]:
             report['rmse_active_mm'][f'{label}_{axis}'] = rmse((active[f'{prefix}_{axis}_m']-active[f'actual_{axis}_m'])*1000)
+    # Extra rotational diagnostics in the SAME summary files; older XYZ-only
+    # sessions remain fully readable (all rotation fields are optional).
+    rot_fields = ['angular_target_error_deg','angular_ref_follow_error_deg','angular_ref_speed_deg_s']
+    if all(col in active.columns for col in rot_fields):
+        moving = active[active.rot_cmd.ne(0)] if 'rot_cmd' in active else active.iloc[0:0]
+        blocked = (moving.rotation_status.astype(str).str.startswith('BLOCKED').sum()
+                   if 'rotation_status' in moving else 0)
+        report['rotation'] = {
+            'gesture_samples':int(len(moving)), 'blocked_samples':int(blocked),
+            'selected_tool_axis_samples':({str(k):int(v) for k,v in
+                                     active.selected_tool_axis.dropna().value_counts().items()}
+                                     if 'selected_tool_axis' in active else {}),
+            'active':{col:summarize(active[col]) for col in rot_fields},
+            'rmse_ref_follow_deg':rmse(active.angular_ref_follow_error_deg),
+        }
     releases = egm.index[egm.event.eq('RELEASE')]
     for idx in releases:
         t0 = float(egm.at[idx,'t_mono_s'])
@@ -221,6 +236,13 @@ def analyze_session(csv_file, vision_file=None, out_dir='figs/direct_egm', make_
         lines.append(f'Segment {i}: lag={item.get("lag_ms")} ms corr={item.get("corr")} peak_width={item.get("peak_width_ms")} ms injection={item.get("injected_100ms_recovers_ms")} ms status={item["status"]}')
     lines.append('\n[ACTIVE RMSE, mm]')
     for key,value in report['rmse_active_mm'].items(): lines.append(f'{key}: {value:.3f}' if value is not None else f'{key}: N/A')
+    if 'rotation' in report:
+        rr = report['rotation']
+        lines.append('\n[ROTATION — EGM POSE]')
+        lines.append(f'Gesture-active samples: {rr["gesture_samples"]}; blocked: {rr["blocked_samples"]}; tool axis samples: {rr["selected_tool_axis_samples"]}')
+        for key,metric in rr['active'].items():
+            lines.append(f'{key}: mean={metric["mean"]:.3f} p95={metric["p95"]:.3f} max={metric["max"]:.3f}' if metric['n'] else f'{key}: N/A')
+        lines.append('NOTE: Rotation commands use the current TCP-local X/Y/Z frame; ABB EGM Pose determines joint motion.')
     lines.append(f'\n[SPACE RELEASE] {len(report["release_events"])} events')
     for item in report['release_events']:
         lines.append(f't={item["t_s"]:.3f}, net={item["net_displacement_500ms_mm"]:.2f} mm, max={item["max_displacement_500ms_mm"]:.2f} mm, path={item["path_length_500ms_mm"]:.2f} mm')

@@ -1,0 +1,46 @@
+DIRECT EGM EVALUATION: logs\PB_20261204_234525_direct_met.csv
+Samples=13801 active=6311 duration=71.86s
+
+[TIMING / PROFILING]
+Metric                            Mean (ms)     Std (ms)       N
+------------------------------------------------------------------
+Camera frame interval                 57.81         5.23    1266
+Vision processing time               127.06         8.77     549
+EGM Python processing                  2.21         4.74    6311
+Raw hand -> TCP motion lag           630.00          N/A       1
+Effective camera delivery rate: 17.3 FPS
+NOTE: Raw-hand motion lag is an xcorr estimate (not true exposure-to-robot latency); * means preliminary.
+NOTE: Processing times are not additive. EGM Python time excludes controller response.
+
+[RAW HAND MOTION LAG — DIAGNOSTICS]
+Status=ESTIMATED; timestamp=frame_received_mono_s; accepted=1
+Segment 1: lag=1000.0 ms corr=0.8887 peak_width=80.0 ms injection=0.0 ms status=LOW_CONFIDENCE
+Segment 2: lag=None ms corr=None peak_width=None ms injection=None ms status=SKIPPED
+Segment 3: lag=910.0 ms corr=0.6054 peak_width=80.0 ms injection=90.0 ms status=LOW_CONFIDENCE
+Segment 4: lag=630.0 ms corr=0.9104 peak_width=60.0 ms injection=100.0 ms status=ESTIMATE
+Segment 5: lag=940.0 ms corr=0.6813 peak_width=80.0 ms injection=60.0 ms status=LOW_CONFIDENCE
+
+[ACTIVE RMSE, mm]
+raw_target_error_mm: 1.757
+target_ref_gap_mm: 0.711
+ref_follow_error_mm: 1.413
+raw_actual_x: 0.841
+ref_actual_x: 0.663
+raw_actual_y: 1.330
+ref_actual_y: 1.100
+raw_actual_z: 0.782
+ref_actual_z: 0.588
+
+[ROTATION — EGM POSE]
+Gesture-active samples: 4783; blocked: 0; tool axis samples: {'Z': 3100, 'Y': 2002, 'X': 1209}
+angular_target_error_deg: mean=4.636 p95=10.820 max=16.247
+angular_ref_follow_error_deg: mean=4.056 p95=10.072 max=15.232
+angular_ref_speed_deg_s: mean=14.077 p95=21.352 max=24.565
+NOTE: Rotation commands use the current TCP-local X/Y/Z frame; ABB EGM Pose determines joint motion.
+
+[SPACE RELEASE] 5 events
+t=195965.206, net=0.18 mm, max=0.19 mm, path=0.20 mm
+t=195971.012, net=0.06 mm, max=0.09 mm, path=0.24 mm
+t=195977.036, net=0.20 mm, max=0.29 mm, path=0.48 mm
+t=195988.362, net=0.10 mm, max=0.15 mm, path=0.46 mm
+t=195994.658, net=0.03 mm, max=0.15 mm, path=0.50 mm

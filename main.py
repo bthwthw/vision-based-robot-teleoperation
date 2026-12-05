@@ -3,11 +3,13 @@ from datetime import datetime
 import cv2
 import ctypes
 import traceback
+import sys
 
 from src.shared_state import SharedPoseState, SharedFrameState, SharedEgmState
 from src.worker_perception import PerceptionWorker
 from src.worker_direct_egm import DirectEgmWorker
 from src.direct_vision_logger import DirectVisionLogger
+from src.worker_rws import RwsWorker
 from tools.analyze_direct_egm_metrics import analyze_session
 
 
@@ -17,7 +19,7 @@ BACKEND = "egm"  # Direct EGM only; interface remains unchanged
 
 user32 = ctypes.windll.user32
 VK_SPACE = 0x20
-JOINT_KEYS = {ord('4'): 4, ord('5'): 5, ord('6'): 6}
+TOOL_AXIS_KEYS = {ord('4'): 'X', ord('5'): 'Y', ord('6'): 'Z'}
 
 def _key_down(vk):
     return bool(user32.GetAsyncKeyState(vk) & 0x8000)
@@ -48,7 +50,7 @@ class TeleopSystem:
 
         self.system_ready = False
         self.teleop_active = False
-        self.selected_joint = 6
+        self.selected_tool_axis = 'Z'
 
     def set_teleop_state(self, active_target):
         # Keep the original window-focus + SPACE behavior.
@@ -66,11 +68,13 @@ class TeleopSystem:
         # Keep the working perception pipeline (camera, gesture UI and 3D filter).
         self.perception_worker = PerceptionWorker(self)
         self.egm_worker = DirectEgmWorker(self)
-        self.rws_worker = None  # Preserve UI conditional; no RWS in VC-only test.
+        self.rws_worker = RwsWorker(self) if self.backend == 'egm' and '--no-rws' not in sys.argv else None
         self.threads = [
             threading.Thread(target=self.perception_worker.run, name="PerceptionTh", daemon=True),
             threading.Thread(target=self.egm_worker.run, name="EgmTh", daemon=True),
         ]
+        if self.rws_worker is not None:
+            self.threads.append(threading.Thread(target=self.rws_worker.run, name='RwsTh', daemon=True))
         for t in self.threads:
             t.start()
 
@@ -94,14 +98,14 @@ class TeleopSystem:
             print("[EGM METRICS] No metrics path found.")
 
 def main():
-    system = TeleopSystem(playback_file=r'data\nnew_up down.db3', backend=BACKEND)
+    system = TeleopSystem(playback_file=r'data\nnew_ori.db3', backend=BACKEND)
     system.start_all()
 
     win_name = "Teleoperation Pipeline"
     cv2.namedWindow(win_name, cv2.WINDOW_NORMAL)
 
     btn_w, btn_h = 300, 50
-    prev_down = {vk: False for vk in JOINT_KEYS}
+    prev_down = {vk: False for vk in TOOL_AXIS_KEYS}
 
     try:
         while True:
@@ -110,10 +114,10 @@ def main():
             hwnd = user32.FindWindowW(None, win_name)
             focused = hwnd != 0 and user32.GetForegroundWindow() == hwnd
             system.set_teleop_state(active_target=focused and _key_down(VK_SPACE))
-            for vk, joint in JOINT_KEYS.items():
+            for vk, axis in TOOL_AXIS_KEYS.items():
                 down = focused and _key_down(vk)
                 if down and not prev_down[vk]:
-                    system.selected_joint = joint
+                    system.selected_tool_axis = axis
                 prev_down[vk] = down
 
             if display_frame is not None:
@@ -136,7 +140,7 @@ def main():
                         cv2.putText(display_frame, "RELEASE 'SPACE' TO STOP", (x1 + 30, y1 + 32),
                                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
 
-                cv2.putText(display_frame, f"JOINT: {system.selected_joint}", (20, 210),
+                cv2.putText(display_frame, f"TOOL AXIS: {system.selected_tool_axis} (4=X 5=Y 6=Z)", (20, 210),
                             cv2.FONT_HERSHEY_SIMPLEX, 1.5, (0, 255, 255), 2, cv2.LINE_AA)
 
                 if system.backend == "egm":
@@ -153,6 +157,9 @@ def main():
                     cv2.putText(display_frame, egm_txt, (20, 260),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.8, egm_col, 2, cv2.LINE_AA)
 
+                    rot_state = egm.get('rotation_status', 'WAITING')
+                    cv2.putText(display_frame, 'ROTATION: ' + rot_state[:50], (20, 405),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2, cv2.LINE_AA)
                     warns = list(egm.get("warnings", []))
                     if "actual_xyz_mm" in egm:
                         a=egm["actual_xyz_mm"]; b=egm["ref_xyz_mm"]

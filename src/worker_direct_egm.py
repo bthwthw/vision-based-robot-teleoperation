@@ -1,6 +1,6 @@
-"""Virtual-controller-only Cartesian EGM test backend.
-No cuRobo / PyBullet / RWS. Refuses non-loopback peers and bind interfaces.
-Not a safety-rated real-robot controller.
+"""Virtual-controller-only Direct EGM Cartesian pose teleoperation.
+XYZ translation, TCP-local X/Y/Z orientation gestures, independent RWS gripper.
+Not a safety-rated real-robot controller. Refuses non-loopback EGM peers.
 """
 import math
 import socket
@@ -20,11 +20,60 @@ HAND_STALE_S = .20
 # ABB TCP local frame mapping, copied from existing cuRobo controller:
 CAM_TO_LOCAL = np.array([[1., 0., 0.], [0., 0., -1.], [0., 1., 0.]])
 GAIN = 1.5
+# Restore angular limits from the working original EGM Pose backend.
+ROT_RATE_RAD_S = math.radians(20.)
+W_MAX_RAD_S = math.radians(45.)
+A_ANG_RAD_S2 = 2.5
+LEAD_SOFT_RAD = math.radians(12.)
+LEAD_MAX_RAD = math.radians(30.)
+MAX_TARGET_LEAD_RAD = math.radians(25.)
+# Warning/guard based on actual joint feedback only. This is NOT an IK,
+# singularity or collision predictor. ABB Virtual Controller remains responsible
+# for accepting and executing an EGM Pose reference.
+JOINT_LIMITS_DEG = [(-170.,170.),(-100.,130.),(-200.,70.),(-270.,270.),(-130.,130.),(-360.,360.)]
+LIMIT_MARGIN_DEG = 5.
+WRIST_SING_DEG = 5.
+TOOL_LOCAL_AXES = {'X': np.array([1.,0.,0.]), 'Y': np.array([0.,1.,0.]), 'Z': np.array([0.,0.,1.])}
+
+
+def advance_tool_target(target_rot, selected_axis, direction, dt):
+    """Rotate around the CURRENT TCP-local axis, not the robot base axis.
+
+    scipy Rotation composition: right-multiplication means body/tool frame.
+    """
+    if selected_axis not in TOOL_LOCAL_AXES:
+        raise ValueError('Invalid TCP local rotation axis')
+    return target_rot * R.from_rotvec(TOOL_LOCAL_AXES[selected_axis] * (direction * ROT_RATE_RAD_S * dt))
+
+
+
+def _advance_angular(ref_rot, target_rot, fb_rot, omega, dt):
+    """Original EGM angular velocity/acceleration limiter, feedback-aware."""
+    rv = (target_rot * ref_rot.inv()).as_rotvec()
+    angle = float(np.linalg.norm(rv))
+    wanted = np.zeros(3)
+    if angle > 1e-6:
+        axis = rv / angle
+        speed = min(W_MAX_RAD_S, math.sqrt(2.0*A_ANG_RAD_S2*angle))
+        lead_vec = (ref_rot * fb_rot.inv()).as_rotvec()
+        lead = float(np.linalg.norm(lead_vec))
+        if lead > LEAD_SOFT_RAD and np.dot(axis, lead_vec) > 0:
+            speed *= max(0., (LEAD_MAX_RAD-lead)/(LEAD_MAX_RAD-LEAD_SOFT_RAD))
+        wanted = axis * speed
+    dv = wanted - omega
+    dv_norm = float(np.linalg.norm(dv))
+    omega = wanted if dv_norm <= A_ANG_RAD_S2*dt else omega + dv*(A_ANG_RAD_S2*dt/dv_norm)
+    step = omega*dt
+    if np.linalg.norm(step) >= angle:
+        return target_rot, np.zeros(3)
+    return R.from_rotvec(step)*ref_rot, omega
+
 
 class DirectEgmWorker:
     def __init__(self, system):
         self.sys = system
         self.status = 'Waiting for Virtual Controller feedback'
+        print('[DIRECT EGM] TCP-local XYZ rotation enabled (no URDF / cuRobo)')
 
     def run(self):
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -52,6 +101,12 @@ class DirectEgmWorker:
         last_sample_t = None
         prev_armed = False
         last_pressed = False
+        rot_target = None
+        rot_ref = None
+        angular_vel = np.zeros(3)
+        sent_quat_xyzw = None
+        previous_axis_selection = self.sys.selected_tool_axis
+        rotation_block = False
         try:
             while self.sys.is_running:
                 try:
@@ -92,6 +147,7 @@ class DirectEgmWorker:
                     quat /= qnorm
                 except Exception:
                     continue
+                fb_rot = R.from_quat([quat[1], quat[2], quat[3], quat[0]])
                 # START OF SESSION: freeze at actual TCP, never jump to a cuRobo 'Home'.
                 if ref is None:
                     ref = xyz.copy()
@@ -190,6 +246,54 @@ class DirectEgmWorker:
                     q_tcp0 = quat.copy()
                     vel[:] = 0
                     reason = 'EGM MCI ERROR - release SPACE'
+                # EGM Pose: rotate around local TCP X/Y/Z using right-composed
+                # quaternion increments. ABB controller handles Cartesian IK.
+                selected_axis = str(self.sys.selected_tool_axis).upper()
+                rot_cmd = int(pose.get('rot_cmd', 0)) if pose is not None and fresh_hand else 0
+                rot_status = 'READY: TOOL ' + selected_axis
+                if selected_axis != previous_axis_selection:
+                    rotation_block = True
+                    previous_axis_selection = selected_axis
+                if rot_cmd == 0:
+                    rotation_block = False
+                active_motion = bool(anchored and not inhibit and reason == 'ACTIVE: DIRECT EGM')
+                if not active_motion:
+                    # SPACE release, tracking loss or EGM error cancel angular chase.
+                    rot_target = fb_rot
+                    rot_ref = fb_rot
+                    angular_vel[:] = 0
+                    if not pressed:
+                        rotation_block = False
+                else:
+                    if rot_target is None or rot_ref is None:
+                        rot_target = fb_rot
+                        rot_ref = fb_rot
+                        angular_vel[:] = 0
+                    if rot_cmd and not rotation_block:
+                        if selected_axis not in TOOL_LOCAL_AXES:
+                            rot_status = 'BLOCKED: INVALID TOOL AXIS'
+                        elif any(q <= lo + LIMIT_MARGIN_DEG or q >= hi - LIMIT_MARGIN_DEG
+                                 for q, (lo, hi) in zip(joints, JOINT_LIMITS_DEG)):
+                            rot_status = 'BLOCKED: JOINT NEAR LIMIT'
+                        elif abs(joints[4]) < WRIST_SING_DEG:
+                            rot_status = 'BLOCKED: WRIST NEAR SINGULARITY'
+                        else:
+                            candidate = advance_tool_target(rot_target, selected_axis, rot_cmd, dt)
+                            if (candidate * fb_rot.inv()).magnitude() > MAX_TARGET_LEAD_RAD:
+                                rot_status = 'BLOCKED: ANGULAR TARGET LEAD'
+                            else:
+                                rot_target = candidate
+                                rot_status = f'TOOL {selected_axis} {"+" if rot_cmd > 0 else "-"}'
+                    elif rotation_block:
+                        rot_status = 'AXIS CHANGED: RELEASE GESTURE'
+                    rot_ref, angular_vel = _advance_angular(rot_ref, rot_target, fb_rot, angular_vel, dt)
+                q_out_xyzw = rot_ref.as_quat()
+                if sent_quat_xyzw is not None and np.dot(q_out_xyzw, sent_quat_xyzw) < 0:
+                    q_out_xyzw = -q_out_xyzw
+                sent_quat_xyzw = q_out_xyzw.copy()
+                q_out_wxyz = [q_out_xyzw[3], q_out_xyzw[0], q_out_xyzw[1], q_out_xyzw[2]]
+                ang_follow_deg = math.degrees((rot_ref * fb_rot.inv()).magnitude())
+                ang_target_deg = math.degrees((rot_target * fb_rot.inv()).magnitude())
                 seq += 1
                 reply = egm_pb2.EgmSensor()
                 reply.header.seqno = seq
@@ -197,7 +301,7 @@ class DirectEgmWorker:
                 reply.header.mtype = egm_pb2.EgmHeader.MSGTYPE_CORRECTION
                 cart = reply.planned.cartesian
                 cart.pos.x,cart.pos.y,cart.pos.z = (ref*1000).tolist()
-                cart.orient.u0,cart.orient.u1,cart.orient.u2,cart.orient.u3 = quat.tolist() if q_tcp0 is None else q_tcp0.tolist()
+                cart.orient.u0,cart.orient.u1,cart.orient.u2,cart.orient.u3 = q_out_wxyz
                 sock.sendto(reply.SerializeToString(),peer)
                 sample_finish = time.perf_counter()
                 dt_sample = None if last_sample_t is None else (t-last_sample_t)
@@ -251,6 +355,13 @@ class DirectEgmWorker:
                     'raw_target_x_m':raw_target[0], 'raw_target_y_m':raw_target[1], 'raw_target_z_m':raw_target[2],
                     'ref_x_m':ref[0], 'ref_y_m':ref[1], 'ref_z_m':ref[2],
                     'actual_x_m':xyz[0], 'actual_y_m':xyz[1], 'actual_z_m':xyz[2],
+                    'selected_tool_axis':selected_axis,'rot_cmd':rot_cmd,
+                    'rotation_status':rot_status,
+                    'actual_qw':quat[0],'actual_qx':quat[1],'actual_qy':quat[2],'actual_qz':quat[3],
+                    'ref_qw':q_out_wxyz[0],'ref_qx':q_out_wxyz[1],'ref_qy':q_out_wxyz[2],'ref_qz':q_out_wxyz[3],
+                    'angular_target_error_deg':ang_target_deg,
+                    'angular_ref_follow_error_deg':ang_follow_deg,
+                    'angular_ref_speed_deg_s':math.degrees(np.linalg.norm(angular_vel)),
                     'raw_target_error_mm':target_error,
                     'ref_follow_error_mm':float(np.linalg.norm(ref-xyz)*1000),
                     'target_ref_gap_mm':float(np.linalg.norm(raw_target-ref)*1000),
@@ -269,7 +380,9 @@ class DirectEgmWorker:
                 self.sys.shared_egm.write_status({
                     'linked': True, 'armed': anchored and not inhibit,
                     'lead_mm': float(np.linalg.norm(ref-xyz)*1000),
-                    'tgt_gap_mm': 0., 'warnings': [reason],
+                    'tgt_gap_mm': 0., 'rotation_status':rot_status,
+                    'rotation_follow_deg':ang_follow_deg,
+                    'warnings': [reason] + ([rot_status] if rot_status.startswith('BLOCKED') else []),
                     'motors': int(msg.motorState.state) if msg.HasField('motorState') else -1,
                     'mci':mci, 'rapid':rapid,
                     'actual_xyz_mm': (xyz*1000).tolist(),

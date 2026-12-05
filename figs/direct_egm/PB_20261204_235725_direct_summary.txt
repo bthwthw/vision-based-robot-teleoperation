@@ -1,0 +1,44 @@
+DIRECT EGM EVALUATION: logs\PB_20261204_235725_direct_met.csv
+Samples=9020 active=2990 duration=47.51s
+
+[TIMING / PROFILING]
+Metric                            Mean (ms)     Std (ms)       N
+------------------------------------------------------------------
+Camera frame interval                 56.68         4.93     835
+Vision processing time                66.23         6.46     270
+EGM Python processing                  2.28         4.98    2990
+Raw hand -> TCP motion lag         1000.00*          N/A       1
+Effective camera delivery rate: 17.64 FPS
+NOTE: Raw-hand motion lag is an xcorr estimate (not true exposure-to-robot latency); * means preliminary.
+NOTE: Processing times are not additive. EGM Python time excludes controller response.
+
+[RAW HAND MOTION LAG — DIAGNOSTICS]
+Status=PRELIMINARY; timestamp=frame_received_mono_s; accepted=0
+Segment 1: lag=None ms corr=None peak_width=None ms injection=None ms status=SKIPPED
+Segment 2: lag=None ms corr=None peak_width=None ms injection=None ms status=SKIPPED
+Segment 3: lag=1000.0 ms corr=0.6905 peak_width=50.0 ms injection=0.0 ms status=LOW_CONFIDENCE
+Segment 4: lag=None ms corr=None peak_width=None ms injection=None ms status=SKIPPED
+
+[ACTIVE RMSE, mm]
+raw_target_error_mm: 0.922
+target_ref_gap_mm: 0.163
+ref_follow_error_mm: 0.818
+raw_actual_x: 0.685
+ref_actual_x: 0.605
+raw_actual_y: 0.519
+ref_actual_y: 0.461
+raw_actual_z: 0.335
+ref_actual_z: 0.300
+
+[ROTATION — EGM POSE]
+Gesture-active samples: 2290; blocked: 0; tool axis samples: {'Z': 2990}
+angular_target_error_deg: mean=4.094 p95=6.985 max=8.129
+angular_ref_follow_error_deg: mean=3.499 p95=6.334 max=7.447
+angular_ref_speed_deg_s: mean=13.954 p95=21.489 max=24.435
+NOTE: Rotation commands use the current TCP-local X/Y/Z frame; ABB EGM Pose determines joint motion.
+
+[SPACE RELEASE] 4 events
+t=196658.549, net=0.66 mm, max=0.78 mm, path=0.92 mm
+t=196669.826, net=0.02 mm, max=0.02 mm, path=0.03 mm
+t=196684.844, net=0.10 mm, max=0.12 mm, path=0.14 mm
+t=196695.882, net=0.30 mm, max=0.32 mm, path=0.34 mm
