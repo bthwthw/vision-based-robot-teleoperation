@@ -1,79 +1,74 @@
-# Vision-based Robot Teleoperation
-A real-time, markerless robotic teleoperation system using Intel RealSense D435, MediaPipe Hands, and cuRobo for 6-DoF arm and gripper control
+# Vision-Based Teleoperation of an ABB IRB 1200
 
-## 📖 About The Project
+A markerless teleoperation system for controlling the six-degree-of-freedom Cartesian pose of an ABB IRB 1200 industrial robot using an Intel RealSense D435 RGB-D camera and hand gestures.
 
-This project presents a robust, real-time, and markerless robotic teleoperation framework. By leveraging computer vision and spatial depth mapping, the system allows human operators to control a 6-DoF robotic arm and a parallel gripper intuitively using bare hands.
+The system combines 3D hand tracking, gesture recognition, and online motion reference generation to enable intuitive robot manipulation without wearable sensors or a dedicated master robot.
 
-The architecture is specifically designed to handle unstructured manipulation tasks and addresses common challenges in vision-based teleoperation, such as self-occlusion in top-down camera views, high-frequency spatial jitter, and kinematic coupling.
+## System capabilities
 
-## ✨ Key Features
+- **Cartesian translation:** Maps 3D wrist displacement to TCP motion along the fixed robot reference-frame axes.
+- **Tool-frame rotation:** Enables gesture-based rotation around the current local Tool X, Y, and Z axes using quaternion-based orientation control.
+- **Gripper control:** Recognizes hand gestures to issue open and close commands through ABB Robot Web Services (RWS).
+- **Clutch-based interaction:** Allows the operator to engage or disengage motion control and reposition the hand without issuing new motion targets.
+- **Smooth reference generation:** Applies configurable velocity, acceleration, and jerk limits, with polynomial braking for normal stopping.
+- **Motion feedback and evaluation:** Records target, reference, and actual TCP poses, timing information, and stopping responses.
 
-+ Markerless 3D Tracking: Utilizes MediaPipe Hands to extract 2D pixel coordinates $(u, v)$ and dynamically fuses them with aligned depth maps from an Intel RealSense D435 camera to reconstruct accurate 3D physical coordinates $(X, Y, Z)$ via de-projection.
+## System architecture
 
-+ Kinematic Decoupling: * Arm Control (TCP): The virtual Tool Center Point (TCP) is anchored at the middle finger base $(P_9)$ with a forward translational offset, preventing positional drift during finger articulation.
+```mermaid
+flowchart TD
+    H[Human operator] --> C[RGB-D camera]
+    subgraph P1[Process 1: Application and perception]
+        C --> V[3D hand tracking and gesture recognition]
+        V --> F[Position filtering and gesture debouncing]
+        UI[Operator interface] --> S[Shared control state]
+        F --> S
+        F --> RWS[RWS gripper interface]
+    end
+    subgraph P2[Process 2: Motion and EGM]
+        S --> M[Online motion reference generation]
+        M --> E[EGM pose interface]
+    end
+    E <-->|Pose reference and feedback| R[ABB IRB 1200 / Virtual Controller]
+    RWS -->|Gripper commands| R
+```
 
-+ Gripper Control: The gripper aperture is independently mapped using the 3D Euclidean distance between the thumb tip $(P_4)$ and the index finger tip $(P_8)$.
+The software combines multiprocessing and multithreading to separate asynchronous vision processing from the EGM communication loop. The motion layer generates translation and orientation references within the EGM process using controller-clock timing. ABB EGM provides pose communication at a nominal 250 Hz, while RWS handles gripper commands independently.
 
-+ Jitter Reduction: Implements the 1 Euro Filter to dynamically smooth the high-frequency jitter caused by the neural network's topological inference, balancing latency and stability.
+The motion layer is configured with a maximum linear reference speed of 150 mm/s and a nominal rotation command speed of 20°/s.
 
-+ Collision-free Motion Planning: Integrates NVIDIA cuRobo for GPU-accelerated inverse kinematics and obstacle avoidance.
+## Experimental results
 
-## 🏗️ System Architecture
+Preliminary experiments were conducted using recorded RGB-D input and the RobotStudio Virtual Controller. Tracking performance was evaluated by comparing the operator-derived target, the motion-layer reference, and the controller-reported actual TCP pose.
 
-The data pipeline consists of 4 main stages:
+### Translation tracking
 
-+ 2D Perception & Synthetic Data Rejection: MediaPipe extracts 2D landmarks from the RGB frame. The synthetic Z-axis (relative depth) and 3D world landmarks from the neural network are strictly discarded to avoid statistical drift.
+Position RMSE over armed samples:
 
-+ Depth Synchronization: The $(u, v)$ coordinates are used to query the actual physical depth $(Z)$ from the hardware-aligned depth map.
+| Experiment | Target–Actual | Reference–Actual | Target–Reference |
+| :--- | ---: | ---: | ---: |
+| Predominantly X | 19.10 mm | 10.42 mm | 8.99 mm |
+| Predominantly Y | 15.42 mm | 8.59 mm | 7.29 mm |
+| X/Z motion | 10.74 mm | 6.74 mm | 4.32 mm |
 
-+ Space De-projection: The $(u, v, Z)$ data is fed into the pinhole camera's inverse model to reconstruct real-world $(X, Y, Z)$ metrics.
+### Orientation tracking
 
-+ Teleoperation Mapping: The extracted TCP and quaternion orientations are filtered (1 Euro Filter) and sent to the IK solver to actuate the robot.
+The orientation-focused experiment yielded a reference-to-actual angular RMSE of **2.275°**, calculated using the relative rotation angle between unit quaternions. Absolute roll, pitch, and yaw angles are used for tracking visualization.
 
-## 💻 Prerequisites & Installation
+### Stopping response
 
-Hardware Requirements
+Median results for eligible moving translation releases (pre-stop actual speed ≥ 20 mm/s):
 
-+ Camera: Intel RealSense Depth Camera D435
+| Experiment | Forward excursion | Return from peak | Settling time |
+| :--- | ---: | ---: | ---: |
+| Predominantly X | 23.13 mm | 0.32 mm | 452 ms |
+| Predominantly Y | 16.78 mm | 0.29 mm | 422 ms |
+| X/Z motion | 14.50 mm | 0.25 mm | 404 ms |
 
-+ Compute Node: PC/Laptop with a CUDA-enabled NVIDIA GPU (Required for cuRobo)
+Excursion and return are evaluated over 500 ms after release. Settling is measured relative to the one-second terminal pose with a 0.25 mm tolerance and a minimum 80 ms hold.
 
-+ Robot: 6-DoF Manipulator (e.g., ABB, UR) equipped with a parallel gripper.
+> These results characterize the current virtual implementation, not physical robot accuracy or safety-rated stopping performance. The orientation experiment included a controller interruption and rotation-limit blocking events; further validation is required.
 
-Software Dependencies
+---
 
-+ Ensure you have Python 3.8+ installed.
-
-+ For NVIDIA cuRobo installation, please follow the official cuRobo setup guide as it requires specific CUDA toolkits.
-
-## 🚀 Usage
-
-(Provide a brief guide on how to start your main scripts here)
-
-1. Start the RealSense vision pipeline & Hand Tracking module
--> python src/vision_pipeline.py
-
-2. Launch the Robot Controller & IK Solver
--> python src/teleop_controller.py
-
-
-## 📂 Project Structure
-
-vision-based-robot-teleop/
-
-├── src/
-
-│   ├── vision_pipeline.py      # RealSense & MediaPipe integration
-
-│   ├── kinematics.py           # Coordinate frames & De-projection math
-
-│   ├── filters.py              # 1 Euro Filter implementation
-
-│   └── teleop_controller.py    # Main node sending commands to the robot
-
-├── docs/                       # Diagrams and detailed technical reports
-
-├── requirements.txt
-
-└── README.md
+Graduation project — Mechatronics, Ho Chi Minh City University of Technology (HCMUT).
