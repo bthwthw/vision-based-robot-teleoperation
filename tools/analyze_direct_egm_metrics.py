@@ -378,7 +378,356 @@ def _formatted_group_stat(group, field, unit):
     return (f'{field}: median={s["median"]:.2f}{unit} '
             f'IQR={s["p25"]:.2f}-{s["p75"]:.2f}{unit} (n={s["n"]})')
 
-def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_plots=True, report_dir="logs"):
+# Plotting is independent of the legacy TXT/JSON statistics below.
+_PLOT_SIGNALS = (
+    ('target', 'Target', '#555555', '--', 1.15),
+    ('ref', 'Reference', '#2166ac', '-', 1.35),
+    ('actual', 'Actual', '#d95f02', '-', 1.25),
+)
+_ERROR_SIGNALS = (
+    ('target_actual', 'Target − Actual', '#d95f02', '-', 1.25),
+    ('ref_actual', 'Reference − Actual', '#2166ac', '-', 1.35),
+    ('target_ref', 'Target − Reference', '#777777', '--', 1.05),
+)
+
+
+def _plot_clock(df):
+    """ABB elapsed seconds; restart sections remain independent. No bridging."""
+    t, sections, pc, _, _ = controller_clock(df)
+    if np.isfinite(t).any():
+        t = t - t[np.isfinite(t)][0]
+        label = 'Time (s)'
+    else:
+        t = pc - pc[0]
+        sections = np.zeros(len(df), dtype=int)
+        label = 'PC receive time (s)'
+    groups = [np.flatnonzero((sections == s) & np.isfinite(t))
+              for s in np.unique(sections[sections >= 0])]
+    groups = [g for g in groups if len(g)]
+    return t, groups, label
+
+
+def _space_regions(df, t, groups):
+    """Shade only observed RELEASE -> next PRESS, independently per section."""
+    if 'clutch_active' in df:
+        clutch = pd.to_numeric(df.clutch_active, errors='coerce').to_numpy(float)
+    else:
+        # Legacy logs: use explicit edges, never assume initial SPACE state.
+        clutch = np.full(len(df), np.nan)
+        for g in groups:
+            state = np.nan
+            for i in g:
+                event = df.event.iloc[i]
+                if event == 'PRESS': state = 1.
+                elif event == 'RELEASE': state = 0.
+                clutch[i] = state
+    regions = []
+    for g in groups:
+        start = None
+        for prev, i in zip(g[:-1], g[1:]):
+            if clutch[prev] == 1 and clutch[i] == 0:
+                start = t[i]
+            elif clutch[i] == 1 and start is not None:
+                regions.append((float(start), float(t[i])))
+                start = None
+            elif not np.isfinite(clutch[i]) and start is not None:
+                regions.append((float(start), float(t[prev])))
+                start = None
+        if start is not None:
+            regions.append((float(start), float(t[g[-1]])))
+    return regions
+
+
+def _orientation_data(df):
+    """Absolute roll/pitch/yaw (R = Rz Ry Rx); quaternion geodesic errors."""
+    from scipy.spatial.transform import Rotation as R
+    import warnings
+    qs, eulers = {}, {}
+    n = len(df)
+    singular = False
+    for key, prefix in (('target','rot_target'), ('ref','ref'), ('actual','actual')):
+        cols = [f'{prefix}_q{c}' for c in 'xyzw']
+        q = (df[cols].to_numpy(float) if set(cols).issubset(df.columns)
+             else np.full((n,4), np.nan))
+        norms = np.linalg.norm(q, axis=1)
+        valid = np.isfinite(q).all(axis=1) & (norms > 1e-12)
+        q[valid] /= norms[valid,None]
+        q[~valid] = np.nan
+        e = np.full((n,3), np.nan)
+        if valid.any():
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter('always')
+                e[valid] = R.from_quat(q[valid]).as_euler('xyz', degrees=True)
+            singular |= any('Gimbal lock' in str(w.message) for w in caught)
+        qs[key], eulers[key] = q, e
+    errors = {}
+    for a,b in (('target','actual'),('ref','actual'),('target','ref')):
+        qa,qb = qs[a],qs[b]
+        good = np.isfinite(qa).all(axis=1) & np.isfinite(qb).all(axis=1)
+        err = np.full(n,np.nan)
+        if good.any():
+            err[good] = np.degrees((R.from_quat(qa[good]).inv()*R.from_quat(qb[good])).magnitude())
+        errors[f'{a}_{b}'] = err
+    return qs, eulers, errors, singular
+
+
+def _plot_data(df):
+    pos = {k: df[[f'{p}_{a}_m' for a in 'xyz']].to_numpy(float)*1000
+           for k,p in (('target','raw_target'),('ref','ref'),('actual','actual'))}
+    # Current logger substitutes ref for raw_target outside motion.track().
+    # Mask that placeholder, not the actual/reference braking trajectory.
+    valid_target = df.armed.eq(1).to_numpy()
+    if 'clutch_active' in df:
+        valid_target &= df.clutch_active.eq(1).to_numpy()
+    if 'diag_track_called' in df:
+        valid_target &= df.diag_track_called.eq(1).to_numpy()
+    pos['target'][~valid_target] = np.nan
+    pos_err = {f'{a}_{b}': np.linalg.norm(pos[a]-pos[b],axis=1)
+               for a,b in (('target','actual'),('ref','actual'),('target','ref'))}
+    qs,euler,ori_err,singular = _orientation_data(df)
+    ori_valid = df.armed.eq(1).to_numpy()
+    if 'clutch_active' in df:
+        ori_valid &= df.clutch_active.eq(1).to_numpy()
+    if 'rotation_status' in df:
+        status = df.rotation_status.fillna('').astype(str)
+        # HOLD ORIENTATION is a valid held target while enabled. During a
+        # polynomial stop, target is overwritten with ref, so mask it.
+        ori_valid &= (status.str.startswith('TOOL ') | status.eq('HOLD ORIENTATION')).to_numpy()
+    euler['target'][~ori_valid] = np.nan
+    qs['target'][~ori_valid] = np.nan
+    for k in ('target_actual','target_ref'):
+        ori_err[k][~ori_valid] = np.nan
+    return pos,pos_err,qs,euler,ori_err,singular
+
+
+def _unwrap_euler_for_plot(eulers, groups):
+    """Unwrap absolute RPY within each clock section, not across missing data.
+
+    Start Actual on its principal branch. Align Reference to Actual and
+    Target to Reference at the beginning of each valid run, using only
+    equivalent 360-degree offsets. No rotation or metric is changed.
+    This removes +/-180 wraps, not the Euler singularity at pitch +/-90.
+    """
+    result = {key: np.full_like(value, np.nan) for key, value in eulers.items()}
+    for g in groups:
+        for key, anchor in (('actual', None), ('ref', 'actual'), ('target', 'ref')):
+            valid = np.isfinite(eulers[key][g]).all(axis=1)
+            ids = np.flatnonzero(valid)
+            for run in np.split(ids, np.flatnonzero(np.diff(ids) != 1)+1):
+                if not len(run): continue
+                ix = g[run]
+                vals = np.rad2deg(np.unwrap(np.deg2rad(eulers[key][ix]), axis=0))
+                if anchor is not None:
+                    a = result[anchor][ix]
+                    overlap = np.flatnonzero(np.isfinite(a).all(axis=1))
+                    if len(overlap):
+                        k = overlap[0]
+                        vals += 360. * np.round((a[k]-vals[k])/360.)
+                result[key][ix] = vals
+    return result
+
+
+def _plot_line(ax, t, values, groups, color, linestyle, lw):
+    for g in groups:
+        ax.plot(t[g], values[g], color=color, ls=linestyle, lw=lw,
+                solid_capstyle='round', zorder=4 if linestyle=='--' else 3)
+
+
+def _decorate_axis(ax, regions, breaks, ylabel, *, error=False):
+    from matplotlib.ticker import MaxNLocator, ScalarFormatter
+    for a,b in regions:
+        if b>a: ax.axvspan(a,b,color='#9299a2',alpha=.17,lw=0,zorder=0)
+    for b in breaks:
+        ax.axvline(b,color='#555555',lw=.85,ls=':',alpha=.8,zorder=4)
+    ax.set_ylabel(ylabel)
+    ax.grid(True,alpha=.22,lw=.6)
+    ax.set_axisbelow(True)
+    ax.spines[['top','right']].set_visible(False)
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=4))
+    fmt=ScalarFormatter(useOffset=False)
+    fmt.set_scientific(False)
+    ax.yaxis.set_major_formatter(fmt)
+    ax.tick_params(labelsize=11)
+    if error: ax.set_ylim(bottom=0)
+
+
+def _figure_legend(fig, styles, breaks):
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    handles=[Line2D([0],[0],color=c,ls=ls,lw=lw+0.3,label=label)
+             for _,label,c,ls,lw in styles]
+    handles.append(Patch(facecolor='#9299a2',alpha=.17,label='SPACE released'))
+    if breaks:
+        handles.append(Line2D([0],[0],color='#555555',ls=':',label='Clock break'))
+    fig.legend(handles=handles,loc='upper center',bbox_to_anchor=(.5,.995),
+               ncol=3 if len(handles)>4 or styles is _ERROR_SIGNALS else 4,
+               frameon=False,fontsize=11,handlelength=1.8,columnspacing=1.0,handletextpad=.5)
+
+
+def plot_session(df, basename, out_dir, *, stop_plots=False, report=None):
+    import matplotlib.pyplot as plt
+    plot_out=Path(out_dir); plot_out.mkdir(parents=True,exist_ok=True)
+    t,groups,time_label=_plot_clock(df)
+    if not groups: raise ValueError('No usable time samples for plotting')
+    regions=_space_regions(df,t,groups)
+    breaks=[float((t[a[-1]]+t[b[0]])/2) for a,b in zip(groups[:-1],groups[1:])]
+    pos,pos_err,qs,euler,ori_err,singular=_plot_data(df)
+    euler = _unwrap_euler_for_plot(euler, groups)
+    if singular:
+        print('[EGM PLOTS] Euler gimbal lock present; quaternion errors remain valid.')
+    with plt.rc_context({'font.size':12,'axes.titlesize':12,'axes.labelsize':12,
+                         'axes.titleweight':'bold','legend.fontsize':11,
+                         'figure.facecolor':'white','axes.facecolor':'white'}):
+        # Figure A: absolute Cartesian position and unwrapped absolute RPY angles.
+        fig=plt.figure(figsize=(6.5,8.2))
+        outer=fig.add_gridspec(2,1,left=.16,right=.98,top=.89 if breaks else .92,
+                               bottom=.075,hspace=.43)
+        axes=[]
+        for group in range(2):
+            inner=outer[group].subgridspec(3,1,hspace=.15)
+            first=None
+            for row in range(3):
+                ax=fig.add_subplot(inner[row],sharex=first)
+                if first is None: first=ax
+                ax.tick_params(labelbottom=(row==2))
+                axes.append(ax)
+        _figure_legend(fig,_PLOT_SIGNALS,breaks)
+        for j,ax in enumerate(axes):
+            is_ori=j>=3; axis=j%3
+            data=euler if is_ori else pos
+            for key,_,color,ls,lw in _PLOT_SIGNALS:
+                _plot_line(ax,t,data[key][:,axis],groups,color,ls,lw)
+            ylabel=(('Roll','Pitch','Yaw')[axis]+' (°)' if is_ori else 'XYZ'[axis]+' (mm)')
+            _decorate_axis(ax,regions,breaks,ylabel)
+            # Avoid visually exaggerating sub-millidegree drift in translation-only runs.
+            # Absolute Euler values are untouched; only the axis display range changes.
+            if is_ori and any(np.isfinite(v[:,axis]).any() for v in data.values()):
+                lo,hi=ax.get_ylim()
+                if hi-lo<1.:
+                    mid=(lo+hi)/2
+                    ax.set_ylim(mid-.5,mid+.5)
+            if not any(np.isfinite(v[:,axis]).any() for v in data.values()):
+                ax.text(.5,.5,'Data unavailable',transform=ax.transAxes,ha='center',color='#666666')
+        axes[0].set_title('(a) Translation tracking',loc='left',pad=6)
+        axes[3].set_title('(b) Orientation tracking (RPY)',loc='left',pad=6)
+        for ax in (axes[2],axes[5]):
+            ax.set_xlabel(time_label)
+            ax.set_xlim(float(t[groups[0][0]]),float(t[groups[-1][-1]]) if len(df)>1 else 1.)
+        fig.savefig(plot_out/f'{basename}_tracking.png',dpi=300);plt.close(fig)
+
+        # Figure B: Euclidean position errors and geodesic orientation errors.
+        fig,axes=plt.subplots(2,1,figsize=(6.5,4.7),sharex=False)
+        _figure_legend(fig,_ERROR_SIGNALS,breaks)
+        for ax,data,label,title in zip(axes,(pos_err,ori_err),('Error (mm)','Error (°)'),
+                                        ('(a) Position error','(b) Orientation error')):
+            for key,_,color,ls,lw in _ERROR_SIGNALS:
+                _plot_line(ax,t,data[key],groups,color,ls,lw)
+            _decorate_axis(ax,regions,breaks,label,error=True)
+            ax.set_title(title,loc='left',pad=6)
+            if not any(np.isfinite(v).any() for v in data.values()):
+                ax.text(.5,.5,'Data unavailable',transform=ax.transAxes,ha='center',color='#666666')
+        for ax in axes:
+            ax.set_xlabel(time_label)
+            ax.set_xlim(float(t[groups[0][0]]),float(t[groups[-1][-1]]) if len(df)>1 else 1.)
+        fig.subplots_adjust(left=.16,right=.98,top=.83,bottom=.13,hspace=.75)
+        fig.savefig(plot_out/f'{basename}_errors.png',dpi=300);plt.close(fig)
+        if stop_plots:
+            _plot_stop_response(df,report or {},t,groups,regions,pos,qs,pos_err,ori_err,plot_out,basename)
+    print('[EGM EVALUATION] Saved tracking and error PNGs to',plot_out)
+
+
+def _plot_stop_response(df, report, t, groups, regions, pos, qs, pos_err, ori_err, out, basename):
+    """Optional C: one representative moving release per available modality.
+
+    Selection uses actual pre-stop speed, not just a commanded gesture.
+    For orientation the signed local excursion is relative to the release pose
+    (a stop-distance diagnostic, NOT the absolute Euler tracking in Figure A).
+    """
+    import matplotlib.pyplot as plt
+    from scipy.spatial.transform import Rotation as R
+    from matplotlib.lines import Line2D
+    pc=df.t_mono_s.to_numpy(float); pc=pc-pc[0]
+    group_of=np.full(len(df),-1,int)
+    for n,g in enumerate(groups): group_of[g]=n
+    choices=[]
+    for mode,events in [('translation',report.get('translation_stop',{}).get('events',[])),
+                        ('orientation',report.get('rotation_stop',{}).get('events',[]))]:
+        candidates=[]
+        for ev in events:
+            if mode=='translation' and ev.get('classification')!='MOVING': continue
+            if mode=='orientation' and ev.get('stop_type') not in ('GESTURE_STOP','SPACE_RELEASE_WHILE_ROTATING'): continue
+            i=int(np.argmin(abs(pc-ev['t_pc_s'])))
+            if abs(pc[i]-ev['t_pc_s'])>.01 or group_of[i]<0: continue
+            g=groups[group_of[i]]
+            before=g[(t[g]<=t[i]-.12)]
+            if not len(before): continue
+            j=before[-1]
+            if mode=='translation':
+                speed=ev['pre_actual_speed_mm_s']
+                direction=pos['actual'][i]-pos['actual'][j]
+                if np.linalg.norm(direction)<1e-9: continue
+                direction/=np.linalg.norm(direction)
+            else:
+                q=qs['actual'][[j,i]]
+                if not np.isfinite(q).all(): continue
+                rr=R.from_quat(q)
+                speed=np.degrees((rr[0].inv()*rr[1]).magnitude())/(t[i]-t[j])
+                if speed<1.: continue # only for representative event selection
+                direction=np.eye(3)['XYZ'.index(ev['axis'][-1])]*ev['cmd_direction']
+            candidates.append((speed,i,direction,ev))
+        if candidates:
+            median=np.median([x[0] for x in candidates])
+            choices.append((mode,min(candidates,key=lambda x:abs(x[0]-median))))
+    if not choices:
+        print('[EGM PLOTS] No eligible moving events for optional stop response.');return
+    fig,axes=plt.subplots(3,len(choices),figsize=(6.5,5.7),squeeze=False,sharex='col')
+    handles=[Line2D([0],[0],color=c,lw=1.4,label=k) for k,c in [('Reference','#2166ac'),('Actual','#d95f02')]]
+    fig.legend(handles=handles,loc='upper center',bbox_to_anchor=(.5,.995),ncol=2,frameon=False)
+    for col,(mode,(speed,i,direction,ev)) in enumerate(choices):
+        g=groups[group_of[i]]
+        # Do not mix the next motion command into the selected stop response.
+        end=t[i]+1.
+        after=g[g>i]
+        if 'clutch_active' in df:
+            clutch=df.clutch_active.to_numpy(float)
+            if ev['stop_type'].startswith('SPACE_RELEASE'):
+                new=after[clutch[after]==1]
+            else:
+                cmd=df.rot_cmd.to_numpy(float)
+                new=after[(clutch[after]!=1)|(cmd[after]!=0)]
+            if len(new): end=min(end,t[new[0]]-1e-9)
+        ix=g[(t[g]>=t[i]-.35)&(t[g]<=end)]
+        x=t[ix]-t[i]
+        data={}; rates={}
+        for key in ('ref','actual'):
+            if mode=='translation':
+                p=pos[key][ix]; data[key]=(p-pos['actual'][i])@direction
+                diff=np.linalg.norm(np.diff(p,axis=0),axis=1)
+            else:
+                q=qs[key][ix]; base=R.from_quat(qs['actual'][i]); rr=R.from_quat(q)
+                data[key]=np.degrees((base.inv()*rr).as_rotvec())@direction
+                diff=np.degrees((rr[:-1].inv()*rr[1:]).magnitude())
+            dt=np.diff(x); rates[key]=np.r_[np.nan,np.divide(diff,dt,out=np.full_like(diff,np.nan),where=dt>0)]
+        for key,c in [('ref','#2166ac'),('actual','#d95f02')]:
+            axes[0,col].plot(x,data[key],color=c,lw=1.3)
+            axes[1,col].plot(x,rates[key],color=c,lw=1.3)
+        error=(pos_err if mode=='translation' else ori_err)['ref_actual']
+        axes[2,col].plot(x,error[ix],color='#2166ac',lw=1.3)
+        unit='mm' if mode=='translation' else '°'
+        stop_label='SPACE release' if ev['stop_type'].startswith('SPACE_RELEASE') else 'Gesture stop'
+        axes[0,col].set_title(f'({chr(97+col)}) {mode.title()} — {stop_label}' if len(choices)==1
+                              else f'({chr(97+col)}) {mode.title()}\n{stop_label}',loc='left',pad=6)
+        local_regions=[(max(a-t[i],x[0]),min(b-t[i],x[-1])) for a,b in regions if b>=t[ix[0]] and a<=t[ix[-1]]]
+        for row,label in enumerate((f'Excursion ({unit})',f'Speed ({unit}/s)',f'Error ({unit})')):
+            ax=axes[row,col];_decorate_axis(ax,local_regions,[],label,error=row>0)
+            ax.axvline(0,color='#444444',ls=':',lw=1)
+        axes[-1,col].set_xlabel('Time from stop command (s)')
+        axes[-1,col].set_xlim(x[0],x[-1])
+    fig.subplots_adjust(top=.88 if len(choices)==1 else .83,bottom=.11,left=.16,right=.98,hspace=.22,wspace=.55)
+    fig.savefig(out/f'{basename}_stop_response.png',dpi=300);plt.close(fig)
+
+
+def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_plots=True, report_dir="logs", stop_plots=False):
     path=Path(csv_file)
     df=pd.read_csv(path,low_memory=False)
     required=['t_mono_s','armed','event','actual_x_m','actual_y_m','actual_z_m',
@@ -389,12 +738,11 @@ def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_
         print('[EGM EVALUATION] EGM log is empty; nothing to analyze.')
         return None
     for c in df.columns:
-        if c not in ('event','reason','abb_dt_source','selected_tool_axis','rotation_status','stop_type'):
+        if c not in ('event','reason','abb_dt_source','selected_tool_axis','rotation_status','translation_status','stop_type'):
             df[c]=pd.to_numeric(df[c],errors='coerce')
     df=df.sort_values('t_mono_s').reset_index(drop=True)
-    # A RELEASE resets reference directly to measured TCP; it is not a motion
-    # command. In old CSVs ref_speed was calculated across that discontinuity.
-    # In addition, only continuous armed intervals are valid for speed metrics.
+    # Preserve the legacy summary speed mask for comparability. The optional
+    # stop plot computes speed from continuous controller-clock poses instead.
     continuous = ((df['armed']==1) & (df['armed'].shift(1)==1)
                   & df['event'].fillna('').eq('')
                   & df['event'].shift(1).fillna('').eq(''))
@@ -449,7 +797,8 @@ def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_
     # Keep reports with telemetry under logs/; reserve figs/ for PNG only.
     report_out = Path(report_dir)
     report_out.mkdir(parents=True, exist_ok=True)
-    basename=path.stem.removesuffix("_direct_met") + "_direct"
+    import re
+    basename=re.sub(r"\(\d+\)$", "", path.stem).rstrip().removesuffix("_direct_met") + "_direct"
     json_path=report_out/f'{basename}_summary.json'
     txt_path=report_out/f'{basename}_summary.txt'
     lines=[f'DIRECT EGM EVALUATION: {path}',f'Samples={len(df)} active={len(active)} duration={report["duration_s"]:.2f}s',
@@ -528,51 +877,9 @@ def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_
     print('\n'.join(lines));print('[EGM EVALUATION] Summary:',txt_path)
     if make_plots:
         try:
-            import matplotlib.pyplot as plt
-            plot_out = Path(out_dir)
-            plot_out.mkdir(parents=True, exist_ok=True)
-            t, segment_ids, t_pc, _, _ = controller_clock(df)
-            if not np.isfinite(t).any():
-                t=t_pc-t_pc[0]
-                time_basis='PC receive time (ABB header unavailable)'
-            else:
-                time_basis='ABB controller time'
-            t=t-t[np.where(np.isfinite(t))[0][0]]
-            # Do not draw lines across header-clock discontinuities.
-            breaks=np.r_[False, segment_ids[1:]!=segment_ids[:-1]]
-            # One image for XYZ and angular tracking, rather than many files.
-            has_orientation=('angular_ref_follow_error_deg' in df.columns and
-                             pd.to_numeric(df.angular_ref_follow_error_deg,errors='coerce').notna().any())
-            fig,axes=plt.subplots(4 if has_orientation else 3,1,figsize=(11,10 if has_orientation else 8),sharex=True)
-            for axis,ax in zip('xyz',axes[:3]):
-                for prefix,label in (("raw_target","Mapped target"),("ref","EGM reference"),("actual","Actual TCP")):
-                    ax.plot(t, np.where(breaks, np.nan, df[f'{prefix}_{axis}_m'].to_numpy(float)*1000),label=label,linewidth=1)
-                ax.set_ylabel(f'{axis.upper()} (mm)');ax.grid(True,alpha=.3)
-            axes[0].legend(ncol=3,loc='best',fontsize=9)
-            if has_orientation:
-                axes[3].plot(t,np.where(breaks,np.nan,df.angular_ref_follow_error_deg.to_numpy(float)),
-                             label='Ref - actual orientation',linewidth=1)
-                if 'angular_target_error_deg' in df.columns:
-                    axes[3].plot(t,np.where(breaks,np.nan,df.angular_target_error_deg.to_numpy(float)),
-                                 label='Target - actual orientation',linewidth=1,alpha=.7)
-                axes[3].set_ylabel('Error (deg)');axes[3].grid(True,alpha=.3);axes[3].legend(fontsize=9)
-            axes[-1].set_xlabel('Elapsed '+time_basis+' (s)')
-            fig.suptitle('Mapped target / EGM reference / actual TCP')
-            fig.tight_layout();fig.savefig(plot_out/f'{basename}_tracking.png',dpi=145);plt.close(fig)
-            # 2. Diagnosis: Python limiter vs robot following error.
-            fig,ax=plt.subplots(figsize=(11,4.2))
-            for col,label in (("target_ref_gap_mm","Target - reference (limiter)"),
-                              ("ref_follow_error_mm","Reference - actual"),
-                              ("raw_target_error_mm","Target - actual (total)")):
-                if col in df: ax.plot(t,np.where(breaks,np.nan,df[col].to_numpy(float)),label=label,linewidth=1)
-            for i in releases:
-                ax.axvline(float(t[i]),alpha=.20,linestyle='--')
-            ax.set(xlabel='Elapsed '+time_basis+' (s)',ylabel='Distance (mm)',title='Tracking errors (dashed = SPACE release)')
-            ax.grid(True,alpha=.3);ax.legend(fontsize=9);fig.tight_layout()
-            fig.savefig(plot_out/f'{basename}_errors.png',dpi=145);plt.close(fig)
-            print('[EGM EVALUATION] Saved 2 focused PNG charts to',plot_out)
-        except ImportError:
-            print('[EGM EVALUATION] matplotlib not installed; saved text/JSON only.')
+            plot_session(df, basename, out_dir, stop_plots=stop_plots, report=report)
+        except ImportError as exc:
+            print('[EGM EVALUATION] Plot dependency unavailable; saved text/JSON only:', exc)
     return report
 
 
@@ -583,7 +890,8 @@ def main():
     ap.add_argument('--out-dir',default='figs/direct_egm',help='PNG figures directory')
     ap.add_argument('--report-dir',default='logs',help='TXT/JSON summary directory')
     ap.add_argument('--no-plots',action='store_true')
+    ap.add_argument('--stop-plots',action='store_true',help='Also save representative moving stop response (Figure C)')
     args=ap.parse_args()
-    analyze_session(args.csv_file,args.vision_file,args.out_dir,not args.no_plots,report_dir=args.report_dir)
+    analyze_session(args.csv_file,args.vision_file,args.out_dir,not args.no_plots,report_dir=args.report_dir,stop_plots=args.stop_plots)
 
 if __name__=='__main__':main()

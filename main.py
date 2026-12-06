@@ -11,9 +11,15 @@ import traceback
 import sys
 import multiprocessing as mp
 
-# Deferred imports of GUI and Vision libraries are intentional on Windows:
-# EGM child spawned with multiprocessing imports this entry point as __mp_main__.
 
+# call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 
+
+PB = r'data\nnew_ori.db3'
+BACKEND = "egm"  # Direct EGM only; interface remains unchanged
+
+user32 = None  # set in main() only; child import must be side-effect free
+VK_SPACE = 0x20
+TOOL_AXIS_KEYS = {ord('4'): 'X', ord('5'): 'Y', ord('6'): 'Z'}
 
 def _create_ipc_bridge():
     """Create the same latest-only IPC channels as the known working v1 bridge.
@@ -48,14 +54,6 @@ def _create_ipc_bridge():
     }
 
 
-# call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 
-
-PB = r'data\nnew_back forth.db3'
-BACKEND = "egm"  # Direct EGM only; interface remains unchanged
-
-user32 = None  # set in main() only; child import must be side-effect free
-VK_SPACE = 0x20
-TOOL_AXIS_KEYS = {ord('4'): 'X', ord('5'): 'Y', ord('6'): 'Z'}
 
 def _key_down(vk):
     return bool(user32.GetAsyncKeyState(vk) & 0x8000)

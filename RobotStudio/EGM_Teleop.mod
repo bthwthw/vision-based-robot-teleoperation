@@ -49,6 +49,7 @@ MODULE EGM_Teleop
 
     ! Move to saved Home - explicit operator action
     PROC GoHome()
+        TPWrite "Speed override: " + NumToStr(CSpeedOverride(), 0) + "%";
         MoveAbsJ teleopHome, v50, fine, telePointer;
         TPWrite "Home reached";
     ENDPROC
@@ -102,7 +103,7 @@ MODULE EGM_Teleop
         VAR egmident egmID;
 
         EGMGetId egmID;
-        EGMSetupUC ROB_1, egmID, "default", "UCdevice" \Pose \CommTimeout:=60;
+        EGMSetupUC ROB_1, egmID, "teleop", "UCdevice" \Pose \CommTimeout:=60;
 
         EGMActPose egmID
             \Tool:=telePointer
@@ -115,9 +116,9 @@ MODULE EGM_Teleop
             \rx:=rotRange
             \ry:=rotRange
             \rz:=rotRange
-            \LpFilter:=10 
-            \SampleRate:=16
-            \MaxSpeedDeviation:=50;
+            \LpFilter:=10
+            \SampleRate:=4 
+            \MaxSpeedDeviation:=40;
 
         TPWrite "EGM Pose Guidance active - VC only";
         EGMRunPose egmID, EGM_STOP_HOLD
