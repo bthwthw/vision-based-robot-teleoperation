@@ -1,0 +1,29 @@
+{
+  "test": "Recorded RealSense playback + original shared-frame read/copy + OpenCV GUI vs constant-X EGM",
+  "gui_window": "Teleoperation Pipeline",
+  "gui_rendered_frames": 1839,
+  "gui_wall_s": 58.045,
+  "gui_average_fps": 31.682,
+  "read_copy_ms": {
+    "mean": 6.261161827067518,
+    "median": 1.1528999893926084,
+    "p95": 24.371800012886524
+  },
+  "overlay_ms": {
+    "mean": 6.353319195688405,
+    "median": 1.0986999841406941,
+    "p95": 36.64619999472052
+  },
+  "imshow_ms": {
+    "mean": 2.038812235110683,
+    "median": 0.6867999909445643,
+    "p95": 10.700700047891587
+  },
+  "gui_error": null,
+  "gui_closed_by_escape": false,
+  "egm_moving_samples": 4754,
+  "egm_moving_samples_while_gui_alive": 4754,
+  "egm_moving_gui_overlap_fraction": 1.0,
+  "vision_pose_controls_egm": false,
+  "notes": "OpenCV GUI uses a separate dedicated Python thread while unmodified EGM probe stays on main thread for console prompts and safe CSV saving. Not a full normal teleoperation reproduction: no RWS and no hand target into EGM. GUI closing early invalidates A/B."
+}

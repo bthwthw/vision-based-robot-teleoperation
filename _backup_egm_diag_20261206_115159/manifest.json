@@ -1,0 +1,17 @@
+{
+  "tag": "EGM_DIAG_DESIRED_V_TIMING_V1",
+  "files": {
+    "src/motion_profile.py": {
+      "original_sha256": "ad508df8563ff8817b6c124ac6e22714d3bb28489e475801b4c75330b98a3582",
+      "patched_sha256": "e92b46ca0cd4dc6a0e25db55bb9aab8051525a28de76c7dc20125a66f2958ca5"
+    },
+    "src/worker_direct_egm.py": {
+      "original_sha256": "21dabeeac0f8cfc599de0c0840b044c93b310b8431543c464f41eb915dff7a69",
+      "patched_sha256": "93fcb3b79381ac25af8239963817df45b598e8fa41feae3f766f2fd39605361c"
+    },
+    "src/direct_egm_metrics.py": {
+      "original_sha256": "7b5719f30f6c90d40ebea8676825deb6d1e31de1edba833767ffac528977e669",
+      "patched_sha256": "7f9319c937d30cbfc335b48847fac725fd40bc2a1d2291711479b3fc1ab7d1ff"
+    }
+  }
+}

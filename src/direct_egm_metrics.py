@@ -29,6 +29,23 @@ FIELDS = [
     'actual_qw','actual_qx','actual_qy','actual_qz',
     'translation_status','linear_ref_accel_mm_s2','linear_ref_jerk_mm_s3',
     'angular_ref_accel_deg_s2','angular_ref_jerk_deg_s3',
+    # EGM_DIAG_DESIRED_V_TIMING_V1: diagnostic extras; all old fields retained
+    'diag_track_called',
+    'diag_desired_v_x_m_s',
+    'diag_desired_v_y_m_s',
+    'diag_desired_v_z_m_s',
+    'diag_desired_speed_mm_s',
+    'diag_target_gap_before_motion_mm',
+    'diag_motion_v_x_m_s',
+    'diag_motion_v_y_m_s',
+    'diag_motion_v_z_m_s',
+    'diag_motion_a_x_m_s2',
+    'diag_motion_a_y_m_s2',
+    'diag_motion_a_z_m_s2',
+    'diag_rx_mono_s',
+    'diag_send_start_mono_s',
+    'diag_send_end_mono_s',
+    'diag_prev_loop_end_mono_s',
 ]
 
 class EgmMetricsLogger:

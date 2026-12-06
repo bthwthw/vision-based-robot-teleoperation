@@ -1,0 +1,22 @@
+{
+  "test": "Constant-X 150 mm/s + Vision worker as SEPARATE process; no GUI",
+  "valid_run": false,
+  "probe_ended_stage": "FINISHED",
+  "probe_abort_reason": "",
+  "probe_error": null,
+  "child_exit_code": 3221225786,
+  "child_exited_early": false,
+  "child_final_status": "RUNNING",
+  "vision_frames": 955,
+  "vision_poses": 0,
+  "vision_operational_at_end": true,
+  "vision_source": "data\\nnew_back forth.db3",
+  "egm_probe_sha256": "f37e6d1b2023835ca32a9b8277731d29cfe6c9d942d52ac14e55842e404c3da4",
+  "vision_wrapper_sha256": "a4d8b8a817efbec93fa7e9d53be9783b48092b050299e408f64267c03244242d",
+  "separate_python_processes": true,
+  "vision_control_connected_to_egm": false,
+  "egm_csv": "logs\\VC_CONST_X_SPLIT_VISION_20261206_132256.csv",
+  "vision_csv": "logs\\VC_CONST_X_SPLIT_VISION_20261206_132256_vision_load.csv",
+  "vision_console": "logs\\VC_CONST_X_SPLIT_VISION_20261206_132256_vision_console.txt",
+  "warning": "Separate-process performance comparison, not proof of packet consumption by ABB."
+}

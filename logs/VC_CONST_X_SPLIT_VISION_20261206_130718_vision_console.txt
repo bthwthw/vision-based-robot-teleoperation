@@ -1,0 +1,35 @@
+WARNING: Logging before InitGoogle() is written to STDERR
+I0000 00:00:1796537248.771747   16980 hand_gesture_recognizer_graph.cc:257] Custom gesture classifier is not defined.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+W0000 00:00:1796537248.797379    6040 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796537248.813430    6040 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796537248.816863   39864 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796537248.817127   39864 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1796537248.919773    3088 landmark_projection_calculator.cc:81] Using NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI. Provide IMAGE_DIMENSIONS or use PROJECTION_MATRIX.
+[CAMERA INFO] Camera Node started in PLAYBACK mode.
+[VISION] READY: 10 frames processed; rolling rate ~16.9 FPS
+[VISION CHILD] READY pid= 38428
+[VISION STATUS] frames=192 poses=0 fps~19.8 age=44.48049998609349
+[VISION STATUS] frames=375 poses=0 fps~17.4 age=44.11169997183606
+[VISION STATUS] frames=556 poses=0 fps~17.0 age=45.83800002001226
+[VISION STATUS] frames=743 poses=0 fps~18.8 age=45.078399998601526
+[DIRECT PERCEPTION] Closed
+[VISION LOG SAVED] logs\VC_CONST_X_SPLIT_VISION_20261206_130718_vision_load.csv
+[VISION SUMMARY] logs\VC_CONST_X_SPLIT_VISION_20261206_130718_vision_load_summary.json
+[VISION RESULT] frames: 751 avg FPS: 17.7
+Traceback (most recent call last):
+  File "C:\Users\BTHW\MyProjects\vision-based-robot-teleoperation\tools\egm_vc_probe_split_process.py", line 277, in <module>
+    main()
+  File "C:\Users\BTHW\MyProjects\vision-based-robot-teleoperation\tools\egm_vc_probe_split_process.py", line 272, in main
+    sys.exit(run_child(args))
+             ^^^^^^^^^^^^^^^
+  File "C:\Users\BTHW\MyProjects\vision-based-robot-teleoperation\tools\egm_vc_probe_split_process.py", line 82, in run_child
+    while not stop.wait(0.3):
+              ^^^^^^^^^^^^^^
+  File "C:\Users\BTHW\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 655, in wait
+    signaled = self._cond.wait(timeout)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\BTHW\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 359, in wait
+    gotit = waiter.acquire(True, timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt

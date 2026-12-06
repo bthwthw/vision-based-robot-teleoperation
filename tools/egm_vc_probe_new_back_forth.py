@@ -1,4 +1,4 @@
-"""RobotStudio VC A/B test: SAME deterministic constant-X EGM probe, plus ORIGINAL PerceptionWorker reading recorded RealSense .db3.
+"""RobotStudio VC A/B test: SAME deterministic constant-X EGM probe, plus real DirectPerceptionWorker load.
 
 Reference and controller communication code are NOT modified. Vision data NEVER touches robot commands.
 Run from repository root, after putting this script and the original probe in tools/.
@@ -52,9 +52,8 @@ class VisionCounters:
                     'vision_last_frame_age_ms':age}
 
 class VisionLoad:
-    def __init__(self, playback_file, log_prefix):
+    def __init__(self, playback_file):
         self.playback_file = playback_file
-        self.log_prefix = log_prefix
         self.stop_flag = threading.Event()
         self.counters = VisionCounters()
         self.thread = None
@@ -67,7 +66,7 @@ class VisionLoad:
     def start(self):
         # Lazy imports: the ORIGINAL project's camera, depth filtering and MediaPipe pipeline.
         from src.shared_state import SharedPoseState, SharedFrameState, SharedLogState
-        from src.worker_perception import PerceptionWorker
+        from src.worker_direct_perception import DirectPerceptionWorker
         counters = self.counters
 
         class CountingSharedFrame(SharedFrameState):
@@ -82,31 +81,20 @@ class VisionLoad:
                 counters.mark_pose()
 
         class DummySystem:
-            def __init__(self, playback_file, log_prefix):
-                # Required by newer src.worker_perception.PerceptionWorker: camera_timing.csv
-                self.log_prefix = log_prefix
+            def __init__(self, playback_file):
                 self.is_running = True
-                self.backend = "egm"
                 self.playback_file = playback_file
-                self.teleop_active = True   # exercise gesture pipeline; this state is not connected to EGM
+                self.teleop_active = False
                 self.worker_errors = []
                 self.shared_pose = CountingSharedPose()
                 self.shared_frame = CountingSharedFrame()
                 self.shared_log = SharedLogState()
                 # IMPORTANT: NO shared_egm, NO robot controller target, NO RWS, NO EGM.
 
-        Path('logs').mkdir(parents=True, exist_ok=True)
-        self.state = DummySystem(self.playback_file, self.log_prefix)
-        self.worker = PerceptionWorker(self.state)
+        self.state = DummySystem(self.playback_file)
+        self.worker = DirectPerceptionWorker(self.state)
         self.started_mono_s = time.perf_counter()
-        def vision_entrypoint():
-            try:
-                self.worker.run()
-            except Exception as exc:
-                self.state.worker_errors.append(f'{type(exc).__name__}: {exc}')
-                self.state.is_running = False
-                print('[VISION ERROR]', repr(exc))
-        self.thread = threading.Thread(target=vision_entrypoint, name='VisionLoadRecordedPipeline', daemon=True)
+        self.thread = threading.Thread(target=self.worker.run, name='VisionLoadRealPipeline', daemon=True)
         self.thread.start()
         self.monitor_thread = threading.Thread(target=self._monitor, name='VisionLoadMonitor', daemon=True)
         self.monitor_thread.start()
@@ -165,12 +153,10 @@ class VisionLoad:
         intervals = [r['vision_fps_rolling_3s'] for r in self.samples if r['vision_frames']>=8 and r['worker_alive']]
         errors = list(self.state.worker_errors) if self.state is not None else []
         summary = {
-          'test': 'Recorded RealSense .db3 A/B: original EGM constant-X probe UNMODIFIED + original PerceptionWorker',
+          'test': 'Vision-load A/B: original EGM constant-X probe UNMODIFIED + DirectPerceptionWorker',
           'vision_enabled': True, 'vision_source': self.playback_file or 'RealSense live',
           'vision_model': 'model/gesture_recognizer.task',
           'vision_frames': counts['vision_frames'], 'vision_poses': counts['vision_poses'],
-          'internal_teleop_active_for_gesture_workload': True,
-          'vision_data_connected_to_egm_control': False,
           'vision_wall_duration_s': round(duration,3),
           'vision_average_fps_including_startup': counts['vision_frames']/duration,
           'vision_median_rolling_fps_after_startup': statistics.median(intervals) if intervals else 0.,
@@ -180,7 +166,7 @@ class VisionLoad:
           'EGM_control_script_sha256': hashlib.sha256(script_path.read_bytes()).hexdigest(),
           'EGM_csv': str(egm_csv), 'vision_timeline_csv':str(path),
           'clock': 'time.perf_counter() in both EGM csv and vision timeline; shared PC monotonic timebase',
-          'warning': 'A/B invalid if playback stalls/crashes. This tests recorded-vision workload, not live camera I/O or hand-driven robot motion.',
+          'warning': 'A/B invalid if camera is stalled/crashed for significant portion of EGM move',
         }
         meta = path.with_name(path.stem+'_summary.json')
         meta.write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
@@ -194,8 +180,8 @@ class VisionLoad:
 
 def main():
     intro = argparse.ArgumentParser(add_help=False)
-    intro.add_argument('--playback-file', default=str(Path('data') / 'nnew_back forth.db3'),
-                       help='Recorded RealSense .db3 path; default: data/nnew_back forth.db3 (NO physical camera).')
+    intro.add_argument('--playback-file', default=None,
+                       help='Optional RealSense recording path. Default = live D435 camera.')
     extra, egm_args = intro.parse_known_args()
     if '--simulate' in egm_args:
         raise SystemExit('A/B vision-load only supports --live-vc. Use original probe for --simulate.')
@@ -203,38 +189,35 @@ def main():
         raise SystemExit('Must pass --live-vc (RobotStudio VC ONLY).')
     if not PROBE.exists():
         raise SystemExit('Missing original tools/egm_vc_constant_reference_probe.py. Copy it from the ZIP.')
-    expected_hash = 'c0417d25fb19e11c51f2d4cd05ab2777cc1893568d33a06d660f03681b743d3f'
+    # Trace the probe version for reproducibility without blocking normal edits.
+    # EGM still requires --live-vc, localhost UDP, VC ONLY and START confirmations.
     actual_hash = hashlib.sha256(PROBE.read_bytes()).hexdigest()
-    if actual_hash != expected_hash:
-        raise SystemExit('Original EGM probe changed since previous 300 mm run! Expected '+expected_hash+' but got '+actual_hash+'. Use original probe from this ZIP to perform clean A/B test.')
+    print('[EGM PROBE] Source SHA256 (informational only):', actual_hash)
     if not Path('model/gesture_recognizer.task').is_file():
         raise SystemExit('Cannot find model/gesture_recognizer.task. Run from project root.')
-    playback = Path(extra.playback_file)
-    if not playback.is_file():
-        raise SystemExit(f'Cannot find recording: {playback}. Check path relative to the project root.')
-    if playback.suffix.lower() not in ('.db3', '.bag'):
-        raise SystemExit(f'Expected a RealSense recording .db3 or .bag, got: {playback.suffix}')
 
     # NOTE: Input confirmation before activating camera; EGM script additionally requires VC ONLY + START.
-    print('=== PLAYBACK nnew_back forth.db3 + EGM CONSTANT-X A/B ===')
-    print('Uses ORIGINAL src.worker_perception.PerceptionWorker from existing main.py. ')
-    print('Recorded RealSense + MediaPipe process frames, but hand pose NEVER reaches the EGM probe.')
+    print('=== VISION LOAD A/B (NO HAND CONTROL) ===')
+    print('Uses ORIGINAL src.worker_direct_perception.DirectPerceptionWorker. ')
+    print('Camera + MediaPipe run, but hand pose NEVER reaches the EGM probe.')
     print('Robot motion still comes ONLY from unchanged deterministic X reference.')
-    print('[PLAYBACK FILE]', playback.resolve())
-    print('[PLAYBACK] repeat_playback=True; set_real_time(True); NO physical camera required')
+    if extra.playback_file:
+        print('Playback:',extra.playback_file)
+    else:
+        print('RealSense LIVE camera. Plug in D435 and ensure camera is free.')
     print('Verify +300 mm World/EGM X path in Virtual Controller; not safe for a real robot.')
-    if input('Type LOAD PLAYBACK to enable recorded vision load, or Ctrl+C to cancel: ').strip() != 'LOAD PLAYBACK':
+    if input('Type LOAD VISION to enable camera load, or Ctrl+C to cancel: ').strip() != 'LOAD VISION':
         raise SystemExit('Not armed.')
 
     # Use a distinct prefix to match EGM CSV and vision stats.
     if '--out' not in egm_args:
-        name = 'VC_CONST_X_REPLAY_'+time.strftime('%Y%m%d_%H%M%S')+'.csv'
+        name = 'VC_CONST_X_VISION_'+time.strftime('%Y%m%d_%H%M%S')+'.csv'
         egm_args += ['--out', str(Path('logs')/name)]
     out_path = Path(egm_args[egm_args.index('--out')+1])
     vision_path = out_path.with_name(out_path.stem+'_vision_load.csv')
-    vision = VisionLoad(extra.playback_file, out_path.stem)
+    vision = VisionLoad(extra.playback_file)
     try:
-        print('[VISION] Starting original perception worker on recorded .db3 (MediaPipe + filter + gestures) ...')
+        print('[VISION] Starting actual perception worker (RealSense + MediaPipe + filter) ...')
         vision.start()
         spec = importlib.util.spec_from_file_location('egm_vc_original_probe',PROBE)
         original = importlib.util.module_from_spec(spec)

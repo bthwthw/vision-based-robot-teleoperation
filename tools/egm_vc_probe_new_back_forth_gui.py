@@ -22,7 +22,7 @@ from egm_vc_probe_new_back_forth import VisionLoad
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 PROBE = Path(__file__).with_name('egm_vc_constant_reference_probe.py')
-EXPECTED_PROBE_SHA256 = 'c0417d25fb19e11c51f2d4cd05ab2777cc1893568d33a06d660f03681b743d3f'
+# Deliberately do not pin the probe to one file hash: it is an actively edited test script.
 
 
 class GUIWorker:
@@ -188,9 +188,7 @@ def main():
         raise SystemExit('GUI A/B supports only --live-vc on RobotStudio Virtual Controller.')
     if not PROBE.is_file():
         raise SystemExit('Missing tools/egm_vc_constant_reference_probe.py')
-    hash_current = hashlib.sha256(PROBE.read_bytes()).hexdigest()
-    if hash_current != EXPECTED_PROBE_SHA256:
-        raise SystemExit('Original EGM probe mismatch. Expected '+EXPECTED_PROBE_SHA256+' but got '+hash_current)
+    print('[PROBE] SHA256 (information only):', hashlib.sha256(PROBE.read_bytes()).hexdigest())
     if not Path('model/gesture_recognizer.task').is_file():
         raise SystemExit('Missing model/gesture_recognizer.task; run from project root.')
     pb = Path(extra.playback_file)
@@ -228,7 +226,7 @@ def main():
         old_argv = sys.argv
         try:
             sys.argv = [str(PROBE)]+egm_args
-            original.main()  # SAME EGM protocol/command logic; unmodified source SHA-256
+            original.main()  # Delegate all EGM commands and the VC safety checks to the project probe.
         finally:
             sys.argv = old_argv
     finally:

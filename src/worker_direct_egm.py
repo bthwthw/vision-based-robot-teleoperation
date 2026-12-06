@@ -79,6 +79,7 @@ class DirectEgmWorker:
         self.metrics_path = metrics.path
         last_actual = last_ref = None
         last_sample_t = None
+        diag_last_loop_end_s = None  # EGM_DIAG_DESIRED_V_TIMING_V1
         prev_armed = False
         last_pressed = False
         try:
@@ -114,6 +115,7 @@ class DirectEgmWorker:
                     print('[DIRECT EGM] Rejected non-loopback peer', peer)
                     continue
                 t = time.perf_counter()
+                diag_track_called = False  # EGM_DIAG_DESIRED_V_TIMING_V1
                 dt_rx_ms = None if last_sample_t is None else (t-last_sample_t)*1000.0
                 rx_last = t
                 if peer_last is not None and peer != peer_last:
@@ -278,6 +280,7 @@ class DirectEgmWorker:
                         target = p_tcp0+offset
                         raw_target = target.copy()
                         ref = motion.track(target, dt).copy()
+                        diag_track_called = True  # EGM_DIAG_DESIRED_V_TIMING_V1
                         vel = motion.velocity.copy()
                         reason = 'ACTIVE: ONLINE TRAJECTORY'
                 if tick.fault:
@@ -347,7 +350,9 @@ class DirectEgmWorker:
                 if not controller_ready or tick.fault:
                     cart.pos.x, cart.pos.y, cart.pos.z = (xyz*1000).tolist()
                     cart.orient.u0, cart.orient.u1, cart.orient.u2, cart.orient.u3 = quat.tolist()
+                diag_send_start_s = time.perf_counter()  # EGM_DIAG_DESIRED_V_TIMING_V1
                 sock.sendto(reply.SerializeToString(), peer)
+                diag_send_end_s = time.perf_counter()
                 sample_finish = time.perf_counter()
                 dt_sample = dt if not tick.fault and dt>0 else None
                 actual_speed = None if dt_sample is None or dt_sample <= 0 else float(np.linalg.norm(xyz-last_actual)/dt_sample*1000)
@@ -412,7 +417,28 @@ class DirectEgmWorker:
                     **{f'actual_q{c}':quat[i] for i,c in enumerate('wxyz')},
                 }
 
+                # EGM_DIAG_DESIRED_V_TIMING_V1: telemetry only, not part of EGM correction.
+                diag_desired_v = getattr(motion, "debug_desired_v", None) if diag_track_called else None
+                diag_motion_velocity = getattr(motion, "velocity", None) if diag_track_called else None
+                diag_motion_accel = getattr(motion, "acceleration", getattr(motion, "accel", None)) if diag_track_called else None
                 metrics.push({
+                    # EGM_DIAG_DESIRED_V_TIMING_V1
+                    'diag_track_called':int(diag_track_called),
+                    'diag_desired_v_x_m_s':None if diag_desired_v is None else float(diag_desired_v[0]),
+                    'diag_desired_v_y_m_s':None if diag_desired_v is None else float(diag_desired_v[1]),
+                    'diag_desired_v_z_m_s':None if diag_desired_v is None else float(diag_desired_v[2]),
+                    'diag_desired_speed_mm_s':None if diag_desired_v is None else float(np.linalg.norm(diag_desired_v)*1000),
+                    'diag_target_gap_before_motion_mm':None if not diag_track_called else float(motion.debug_target_gap_m*1000),
+                    'diag_motion_v_x_m_s':None if diag_motion_velocity is None else float(diag_motion_velocity[0]),
+                    'diag_motion_v_y_m_s':None if diag_motion_velocity is None else float(diag_motion_velocity[1]),
+                    'diag_motion_v_z_m_s':None if diag_motion_velocity is None else float(diag_motion_velocity[2]),
+                    'diag_motion_a_x_m_s2':None if diag_motion_accel is None else float(diag_motion_accel[0]),
+                    'diag_motion_a_y_m_s2':None if diag_motion_accel is None else float(diag_motion_accel[1]),
+                    'diag_motion_a_z_m_s2':None if diag_motion_accel is None else float(diag_motion_accel[2]),
+                    'diag_rx_mono_s':t,
+                    'diag_send_start_mono_s':diag_send_start_s,
+                    'diag_send_end_mono_s':diag_send_end_s,
+                    'diag_prev_loop_end_mono_s':diag_last_loop_end_s,
                     't_mono_s': t,'event': event,'clutch_active': int(pressed),
                     'armed': int(controller_ready and not needs_release and anchored and not inhibit),
                     'inhibit':int(inhibit or needs_release or not controller_ready),'reason':reason,
@@ -461,6 +487,7 @@ class DirectEgmWorker:
                     'ref_xyz_mm':(ref*1000).tolist(),
                 })
                 self.sys.system_ready = True
+                diag_last_loop_end_s = time.perf_counter()  # EGM_DIAG_DESIRED_V_TIMING_V1
         finally:
             metrics.close()
             sock.close()

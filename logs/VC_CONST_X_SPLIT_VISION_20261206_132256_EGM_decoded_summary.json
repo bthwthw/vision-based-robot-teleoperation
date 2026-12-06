@@ -1,0 +1,27 @@
+{
+  "capture": "logs\\VC_CONST_X_SPLIT_VISION_20261206_132256.pcapng",
+  "output": "logs\\VC_CONST_X_SPLIT_VISION_20261206_132256_EGM_decoded.csv",
+  "packets_parsed": {
+    "python_to_abb": 6938,
+    "abb_to_python": 11861
+  },
+  "payload_missing": 0,
+  "parse_errors": 0,
+  "sequence_discontinuity_counts": {},
+  "interval_ms": {
+    "python_to_abb": {
+      "n": 6937,
+      "median": 1.2049674987792969,
+      "p95": 15.946626663208008,
+      "max": 70.66774368286133
+    },
+    "abb_to_python": {
+      "n": 11860,
+      "median": 1.2066364288330078,
+      "p95": 14.901161193847656,
+      "max": 127.7775764465332
+    }
+  },
+  "capture_time_note": "Windows/Npcap packet timestamps are NOT ABB correction-consumption timestamps.",
+  "abb_planned_note": "EgmRobot.planned is controller planned output, not raw received packet acknowledgement."
+}

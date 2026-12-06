@@ -405,13 +405,13 @@ def main():
     m = a.add_mutually_exclusive_group(required=True)
     m.add_argument('--live-vc', action='store_true', help='Enable localhost UDP and require VC ONLY confirmation')
     m.add_argument('--simulate', action='store_true', help='No UDP; generate reference CSV offline')
-    a.add_argument('--speed-mm-s', type=float, default=80., help='40..100, default 80')
+    a.add_argument('--speed-mm-s', type=float, default=80., help='40..200, default 80')
     a.add_argument('--distance-mm', type=float, default=80., help='40..300, default 80; check VC workspace before using >120 mm')
     a.add_argument('--pairs', type=int, default=3, help='1..5, default 3')
     a.add_argument('--out', default='', help='Output CSV path (default: logs/VC_CONST_X_*.csv)')
     args = a.parse_args()
-    if not (40 <= args.speed_mm_s <= 100 and 40 <= args.distance_mm <= 300 and 1 <= args.pairs <= 5):
-        a.error('Allowed ranges: speed 40..100 mm/s, distance 40..300 mm, pairs 1..5.')
+    if not (40 <= args.speed_mm_s <= 200 and 40 <= args.distance_mm <= 300 and 1 <= args.pairs <= 5):
+        a.error('Allowed ranges: speed 40..200 mm/s, distance 40..300 mm, pairs 1..5.')
     try:
         p = ReferencePath(args.speed_mm_s,args.distance_mm,args.pairs)
     except ValueError as e:

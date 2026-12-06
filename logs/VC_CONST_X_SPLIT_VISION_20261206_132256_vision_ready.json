@@ -1,0 +1,8 @@
+{
+  "status": "READY",
+  "pid": 22852,
+  "vision_csv": "logs\\VC_CONST_X_SPLIT_VISION_20261206_132256_vision_load.csv",
+  "vision_start_pc_perf_counter_s": 331398.5027029,
+  "vision_wrapper_sha256": "a4d8b8a817efbec93fa7e9d53be9783b48092b050299e408f64267c03244242d",
+  "teleop_active": false
+}

@@ -124,6 +124,9 @@ class OnlineTranslation:
         # acceleration space avoids a full acceleration step on target changes.
         desired_speed = min(self.max_speed, math.sqrt(2*0.70*self.max_acc*dist))
         desired_v = (diff/dist*desired_speed) if dist > 1e-9 else np.zeros(3)
+        # EGM_DIAG_DESIRED_V_TIMING_V1: record the computed request; NEVER use this for control.
+        self.debug_desired_v = np.asarray(desired_v, dtype=float).copy()
+        self.debug_target_gap_m = float(dist)
         desired_a = _limit_norm((desired_v - self.velocity)/0.08, self.max_acc)
         old_a = self.acceleration.copy()
         self.acceleration += _limit_norm(desired_a-self.acceleration, self.max_jerk*dt)

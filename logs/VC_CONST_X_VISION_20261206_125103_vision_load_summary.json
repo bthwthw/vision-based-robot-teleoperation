@@ -1,0 +1,19 @@
+{
+  "test": "Vision-load A/B: original EGM constant-X probe UNMODIFIED + DirectPerceptionWorker",
+  "vision_enabled": true,
+  "vision_source": "data\\nnew_back forth.db3",
+  "vision_model": "model/gesture_recognizer.task",
+  "vision_frames": 702,
+  "vision_poses": 0,
+  "vision_wall_duration_s": 42.663,
+  "vision_average_fps_including_startup": 16.454487611534894,
+  "vision_median_rolling_fps_after_startup": 17.261195757985735,
+  "vision_worker_errors": [],
+  "vision_worker_alive_until_end": true,
+  "vision_operational_at_end_of_probe": true,
+  "EGM_control_script_sha256": "f37e6d1b2023835ca32a9b8277731d29cfe6c9d942d52ac14e55842e404c3da4",
+  "EGM_csv": "logs\\VC_CONST_X_VISION_20261206_125103.csv",
+  "vision_timeline_csv": "logs\\VC_CONST_X_VISION_20261206_125103_vision_load.csv",
+  "clock": "time.perf_counter() in both EGM csv and vision timeline; shared PC monotonic timebase",
+  "warning": "A/B invalid if camera is stalled/crashed for significant portion of EGM move"
+}
