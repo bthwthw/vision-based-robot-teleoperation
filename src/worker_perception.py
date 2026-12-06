@@ -2,6 +2,7 @@ import time
 import cv2
 import os
 import csv
+import statistics
 import pyrealsense2 as rs
 
 from src.module_camera import RealSenseNode
@@ -14,6 +15,37 @@ ROT_TEXT = {1: "CW", -1: "CCW", 0: "-"}
 
 # State the gripper is in when nothing is commanded: the real gripper is normally closed, PyBullet starts open
 GRIPPER_START = {"egm": "Close", "pybullet": "Open"}
+
+
+def _pop_latest_matched_result(tracker, pending, last_result_timestamp_ms):
+    """Drain ready callbacks without blocking for a *new* camera frame.
+
+    Each callback must be paired with its exact submitted RGB/depth context.
+    Among callbacks ready now, keep the newest usable one (latest-only
+    teleoperation). Stale/unknown callbacks never modify the filter or pose.
+    Returns (matched_or_none, discarded_count, superseded_count).
+    """
+    latest = None
+    discarded = 0
+    superseded = 0
+    while True:
+        callback = tracker.pop_result()
+        if callback is None:
+            break
+        timestamp_ms, result, callback_mono = callback
+        context = pending.pop(timestamp_ms, None)
+        if context is None or timestamp_ms <= last_result_timestamp_ms:
+            discarded += 1
+            continue
+        candidate = (timestamp_ms, result, callback_mono, context)
+        if latest is None or timestamp_ms > latest[0]:
+            if latest is not None:
+                superseded += 1
+            latest = candidate
+        else:
+            superseded += 1
+    return latest, discarded, superseded
+
 
 class PerceptionWorker:
     def __init__(self, system):
@@ -30,6 +62,8 @@ class PerceptionWorker:
         pending = {}
         last_result_timestamp_ms = -1
         matched_results = unmatched_results = evicted_frames = 0
+        superseded_results = 0
+        handoff_delays_ms = []
         os.makedirs('logs', exist_ok=True)
         camera_log = open(os.path.join('logs', f'{self.sys.log_prefix}_camera_timing.csv'), 'w', newline='', encoding='utf-8')
         camera_writer = csv.writer(camera_log)
@@ -43,33 +77,40 @@ class PerceptionWorker:
         
         try:
             while self.sys.is_running:
-                
-                color_img, depth_frame, depth_arr, timestamp = camera.get_frames(timeout_ms=10)
-                frame_received_mono = time.perf_counter()
+                # Priority: consume a ready MediaPipe callback BEFORE attempting
+                # camera.get_frames(). That call can delay pose publication by
+                # almost a full frame cycle, even when inference is finished.
+                match, invalid, skipped = _pop_latest_matched_result(
+                    tracker, pending, last_result_timestamp_ms)
+                unmatched_results += invalid
+                superseded_results += skipped
 
-                if color_img is not None:
-                    camera_frame_count += 1
-                    camera_interval_ms = None if last_camera_frame_mono is None else (frame_received_mono-last_camera_frame_mono)*1000
-                    camera_writer.writerow([camera_frame_count, frame_received_mono, camera_interval_ms, camera.last_color_frame_number, camera.last_depth_frame_number])
-                    last_camera_frame_mono = frame_received_mono
-                    submit_mono = time.perf_counter()
-                    mp_ts = tracker.recognize_async(color_img, timestamp)
-                    pending[mp_ts] = (color_img, depth_frame, depth_arr, timestamp, frame_received_mono, submit_mono, camera.last_color_frame_number, camera.last_depth_frame_number)
-                    if len(pending) > 8:
-                        pending.pop(next(iter(pending)))
-                        evicted_frames += 1
-
-                match = tracker.pop_result()
                 if match is None:
-                    time.sleep(.002)
-                    continue
+                    color_img, depth_frame, depth_arr, timestamp = camera.get_frames(timeout_ms=10)
+                    frame_received_mono = time.perf_counter()
 
-                matched_ts, result, callback_mono = match
-                context = pending.pop(matched_ts, None)
+                    if color_img is not None:
+                        camera_frame_count += 1
+                        camera_interval_ms = None if last_camera_frame_mono is None else (frame_received_mono-last_camera_frame_mono)*1000
+                        camera_writer.writerow([camera_frame_count, frame_received_mono, camera_interval_ms, camera.last_color_frame_number, camera.last_depth_frame_number])
+                        last_camera_frame_mono = frame_received_mono
+                        submit_mono = time.perf_counter()
+                        mp_ts = tracker.recognize_async(color_img, timestamp)
+                        pending[mp_ts] = (color_img, depth_frame, depth_arr, timestamp, frame_received_mono, submit_mono, camera.last_color_frame_number, camera.last_depth_frame_number)
+                        if len(pending) > 8:
+                            pending.pop(next(iter(pending)))
+                            evicted_frames += 1
 
-                if context is None or matched_ts <= last_result_timestamp_ms:
-                    unmatched_results += 1
-                    continue
+                    # A callback may have completed during camera acquisition.
+                    match, invalid, skipped = _pop_latest_matched_result(
+                        tracker, pending, last_result_timestamp_ms)
+                    unmatched_results += invalid
+                    superseded_results += skipped
+                    if match is None:
+                        time.sleep(.002)
+                        continue
+
+                matched_ts, result, callback_mono, context = match
 
                 color_img, depth_frame, depth_arr, timestamp, frame_received_mono, submit_mono, color_no, depth_no = context
 
@@ -140,6 +181,7 @@ class PerceptionWorker:
                                     cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2, cv2.LINE_AA)
 
                         pose_publish_mono = time.perf_counter()
+                        handoff_delays_ms.append(max(0.0, (pose_publish_mono-callback_mono)*1000))
                         log_data_dict['vision_processing_ms'] = (pose_publish_mono-frame_received_mono)*1000
                         pose_data = {"position": P_TCP_3D, "rot_cmd": rot_cmd, "gripper": gripper_state,
                                     "frame_received_mono": frame_received_mono,
@@ -165,7 +207,14 @@ class PerceptionWorker:
 
         finally:
             print("[Perception] Closing ...")
-            print(f"[Perception] Matched={matched_results}, Unmatched callbacks={unmatched_results}, Evicted frames={evicted_frames}")
+            print(f"[Perception] Matched={matched_results}, Unmatched callbacks={unmatched_results}, "
+                  f"Superseded ready callbacks={superseded_results}, Evicted frames={evicted_frames}")
+            if handoff_delays_ms:
+                delays = sorted(handoff_delays_ms)
+                p95_index = min(len(delays) - 1, int(.95 * len(delays)))
+                print(f"[Perception HANDOFF] callback->pose publish: median="
+                      f"{statistics.median(delays):.2f}ms, p95={delays[p95_index]:.2f}ms, "
+                      f">25ms={sum(v > 25 for v in delays)}/{len(delays)}")
             tracker.close()
             camera_log.close()
             camera.stop()
