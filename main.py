@@ -1,16 +1,51 @@
+"""Standalone multiprocessing ABB teleoperation v4 — RobotStudio VC ONLY.
+
+This *single main.py* contains TeleopSystem, GUI, main(), and process wiring.
+No dependency on src.teleop_app or main_legacy. On Windows spawn, importing
+main.py does not initialize OpenCV, RealSense or MediaPipe in the EGM child.
+SPACE/ESC are application-level controls, NOT safety-rated stops.
+"""
 import threading
 from datetime import datetime
-import cv2
-import ctypes
 import traceback
 import sys
+import multiprocessing as mp
 
-from src.shared_state import SharedPoseState, SharedFrameState, SharedEgmState
-from src.worker_perception import PerceptionWorker
-from src.worker_direct_egm import DirectEgmWorker
-from src.direct_vision_logger import DirectVisionLogger
-from src.worker_rws import RwsWorker
-from tools.analyze_direct_egm_metrics import analyze_session
+# Deferred imports of GUI and Vision libraries are intentional on Windows:
+# EGM child spawned with multiprocessing imports this entry point as __mp_main__.
+
+
+def _create_ipc_bridge():
+    """Create the same latest-only IPC channels as the known working v1 bridge.
+
+    Compatible with the v1 bridge (only `configure_main` exported) and the
+    later v2 bridge (which also exports `create_ipc_bridge`). This function
+    does NOT monkeypatch the main application, so main.py stands alone.
+    """
+    import src.egm_process_bridge as bridge
+    factory = getattr(bridge, 'create_ipc_bridge', None)
+    if factory is not None:
+        return factory()
+
+    # The original v1 bridge has no public factory, but these are its
+    # established private array-layout constants. Fail visibly if they
+    # changed; guessing array layout would be unsafe for robot motion.
+    pose_fields = getattr(bridge, '_POSE_FIELDS', None)
+    control_size = getattr(bridge, '_CTRL_N', None)
+    if not pose_fields or not isinstance(control_size, int) or control_size <= 0:
+        raise RuntimeError(
+            'egm_process_bridge.py is incompatible. Expected '
+            '_POSE_FIELDS and _CTRL_N (v1), or create_ipc_bridge() (v2). '
+            'Do not change your EGM worker or array layout blindly.'
+        )
+    ctx = mp.get_context('spawn')
+    return {
+        'ctx': ctx,
+        'pose': ctx.Array('d', len(pose_fields), lock=True),
+        'ctrl': ctx.Array('d', control_size, lock=True),
+        'stop': ctx.Event(),
+        'status': ctx.Queue(maxsize=8),
+    }
 
 
 # call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 
@@ -18,7 +53,7 @@ from tools.analyze_direct_egm_metrics import analyze_session
 PB = r'data\nnew_back forth.db3'
 BACKEND = "egm"  # Direct EGM only; interface remains unchanged
 
-user32 = ctypes.windll.user32
+user32 = None  # set in main() only; child import must be side-effect free
 VK_SPACE = 0x20
 TOOL_AXIS_KEYS = {ord('4'): 'X', ord('5'): 'Y', ord('6'): 'Z'}
 
@@ -34,6 +69,8 @@ def _safe(fn, *args, **kwargs):
 
 class TeleopSystem:
     def __init__(self, playback_file, backend="pybullet"):
+        from src.shared_state import SharedPoseState, SharedFrameState, SharedEgmState
+        from src.egm_process_bridge import MirroredPoseState, SharedControls
         self.backend = backend
         self.shared_pose = SharedPoseState()
         self.shared_frame = SharedFrameState()
@@ -53,11 +90,22 @@ class TeleopSystem:
         self.teleop_active = False
         self.selected_tool_axis = 'Z'
 
+        # Parent: GUI/Vision/RWS. Child: Motion/EGM. No legacy launcher.
+        self._split_bridge = _create_ipc_bridge()
+        self.shared_pose = MirroredPoseState(self.shared_pose, self._split_bridge['pose'])
+        self._shared_controls = SharedControls(self._split_bridge['ctrl'])
+        self._shared_controls.publish(False, self.selected_tool_axis)
+
     def set_teleop_state(self, active_target):
         # Keep the original window-focus + SPACE behavior.
         self.teleop_active = bool(self.system_ready and active_target)
+        self._shared_controls.publish(self.teleop_active, self.selected_tool_axis)
 
     def start_all(self):
+        from src.worker_perception import PerceptionWorker
+        from src.direct_vision_logger import DirectVisionLogger
+        from src.worker_rws import RwsWorker
+        from src.egm_process_bridge import MultiprocessEgmWorker
         self.is_running = True
 
         current_time_str = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -68,7 +116,7 @@ class TeleopSystem:
         self.logger_vision_path = self.shared_log.path
         # Keep the working perception pipeline (camera, gesture UI and 3D filter).
         self.perception_worker = PerceptionWorker(self)
-        self.egm_worker = DirectEgmWorker(self)
+        self.egm_worker = MultiprocessEgmWorker(self)
         self.rws_worker = RwsWorker(self) if self.backend == 'egm' and '--no-rws' not in sys.argv else None
         self.threads = [
             threading.Thread(target=self.perception_worker.run, name="PerceptionTh", daemon=True),
@@ -83,6 +131,10 @@ class TeleopSystem:
     def stop_all(self):
         print("[System] Closing ...")
         self.is_running = False
+        # Fail-closed: release clutch and ask child to exit before join.
+        self.teleop_active = False
+        self._shared_controls.publish(False, self.selected_tool_axis)
+        self._split_bridge['stop'].set()
         for t in self.threads:
             t.join()
         print("[System] All threads stopped.")
@@ -93,12 +145,26 @@ class TeleopSystem:
         # Direct EGM diagnostics only; no old IK/PyBullet reports.
         path = getattr(self.egm_worker, "metrics_path", None)
         if path:
+            from tools.analyze_direct_egm_metrics import analyze_session
             _safe(analyze_session, path, self.logger_vision_path,
                   out_dir="figs/direct_egm", make_plots=True)
         else:
             print("[EGM METRICS] No metrics path found.")
 
 def main():
+    # Import GUI/vision only in the parent process. Spawned EGM child does not
+    # import MediaPipe, RealSense, OpenCV, or other GUI dependencies.
+    import ctypes
+    import cv2
+    global user32
+    user32 = ctypes.windll.user32
+
+    from src.orientation_control import ToolRotation
+    if not hasattr(ToolRotation(), 'alpha_world'):
+        raise RuntimeError(
+            'Source version mismatch: worker_direct_egm expects ToolRotation.alpha_world'
+        )
+
     system = TeleopSystem(playback_file=PB, backend=BACKEND)
     system.start_all()
 
@@ -210,9 +276,33 @@ def main():
 
 
 if __name__ == "__main__":
-    winmm = ctypes.windll.winmm
-    winmm.timeBeginPeriod(1)
-    try:
+    mp.freeze_support()
+    if sys.platform != 'win32':
+        raise SystemExit('Only Windows + RobotStudio Virtual Controller supported')
+
+    # CRITICAL DIFFERENCE VS v2/v3:
+    # v1 imported the old `main.py` from its launcher, so its
+    # `if __name__ == '__main__'` timeBeginPeriod(1) block NEVER ran.
+    # Match that exact timer behavior by default.
+    use_timer_1ms = '--timer-1ms' in sys.argv
+    if use_timer_1ms:
+        sys.argv.remove('--timer-1ms')
+    print('[SPLIT] Standalone main.py; EGM in spawned child process', flush=True)
+    print('[TIMER] Windows timeBeginPeriod(1): ' +
+          ('EXPERIMENTAL / ENABLED' if use_timer_1ms else 'DISABLED (v1-matched)'),
+          flush=True)
+    print('[SAFETY] RobotStudio VC ONLY. SPACE is not an emergency stop.', flush=True)
+
+    if use_timer_1ms:
+        # OPTIONAL controlled A/B experiment INSIDE the real application.
+        import ctypes
+        winmm = ctypes.windll.winmm
+        result = winmm.timeBeginPeriod(1)
+        if result != 0:
+            raise RuntimeError('timeBeginPeriod(1) failed with code %r' % result)
+        try:
+            main()
+        finally:
+            winmm.timeEndPeriod(1)
+    else:
         main()
-    finally:
-        winmm.timeEndPeriod(1)

@@ -1,0 +1,78 @@
+"""Offline process and latest-only IPC smoke test; no RobotStudio dependency."""
+import sys
+import time
+import multiprocessing as mp
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.egm_process_bridge import (  # noqa: E402
+    create_ipc_bridge, MirroredPoseState, ProcessPoseReader, SharedControls,
+)
+
+
+class DummyLocalPose:
+    def __init__(self):
+        self.data = None
+
+    def write(self, pose, timestamp):
+        self.data = pose, timestamp
+
+    def read(self):
+        return self.data
+
+
+def child_check(pose_array, ctrl_array, result_queue, ready_event, go_event):
+    # Child uses its own interpreter (spawn). Handshake so 200ms pose TTL is not
+    # consumed by Python interpreter startup, which may be slow on Windows.
+    ready_event.set()
+    assert go_event.wait(timeout=8), "parent did not publish pose"
+    pose, timestamp = ProcessPoseReader(pose_array).read()
+    active, axis, fresh = SharedControls(ctrl_array).snapshot()
+    result_queue.put((pose, timestamp, active, axis, fresh))
+
+
+def main():
+    bridge = create_ipc_bridge()
+    local = DummyLocalPose()
+    mirror = MirroredPoseState(local, bridge['pose'])
+    controls = SharedControls(bridge['ctrl'])
+    hand = {
+        'position': [0.12, 0.05, 0.48],
+        'rot_cmd': 1, 'gripper': 'Open',
+        'vision_publish_mono': None,
+    }
+    q = bridge['ctx'].Queue()
+    ready_event = bridge['ctx'].Event()
+    go_event = bridge['ctx'].Event()
+    p = bridge['ctx'].Process(target=child_check, args=(bridge['pose'], bridge['ctrl'], q, ready_event, go_event))
+    p.start()
+    assert ready_event.wait(timeout=8), 'child startup timeout'
+    now = time.perf_counter()
+    hand['vision_publish_mono'] = now
+    mirror.write(hand, now)
+    assert local.read() == (hand, now)
+    controls.publish(True, 'X')
+    go_event.set()
+    result = q.get(timeout=8)
+    p.join(timeout=8)
+    assert p.exitcode == 0, f'child failed: {p.exitcode}'
+    pose, ts, active, axis, fresh = result
+    assert pose['position'] == hand['position'] and pose['rot_cmd'] == 1
+    assert pose['gripper'] == 'Open' and active and axis == 'X' and fresh
+    assert abs(ts - now) < .001
+    # Latest-only: writing a replacement overwrites the previous target.
+    mirror.write(dict(hand, position=[0.2, 0.3, 0.4], vision_publish_mono=time.perf_counter()), time.perf_counter())
+    latest, _ = ProcessPoseReader(bridge['pose']).read()
+    assert latest['position'] == [0.2, 0.3, 0.4]
+    # Fail-closed clutch on fresh GUI release; no queue of control events.
+    controls.publish(False, 'X')
+    assert not controls.snapshot()[0]
+    print('PASS: spawned process, hand pose, SPACE, axis, latest-only, GUI release')
+
+
+if __name__ == '__main__':
+    mp.freeze_support()
+    main()
