@@ -1,0 +1,1941 @@
+{
+  "status": "INCOMPLETE",
+  "demo": false,
+  "config": {
+    "measured": {
+      "P1": [
+        [
+          744.541,
+          286.499,
+          16.5475
+        ],
+        [
+          0.00794807,
+          -0.00905067,
+          0.999858,
+          0.0118124
+        ],
+        [
+          19.9748,
+          61.1074,
+          -31.4123,
+          1.13502,
+          59,
+          18.364
+        ]
+      ],
+      "P2": [
+        [
+          628.601,
+          123.639,
+          16.5072
+        ],
+        [
+          0.00782745,
+          -0.00908461,
+          0.999859,
+          0.0117623
+        ],
+        [
+          9.9276,
+          43.3657,
+          2.79459,
+          1.74314,
+          42.7476,
+          7.61761
+        ]
+      ],
+      "P3": [
+        [
+          340.62,
+          -233.661,
+          422.629
+        ],
+        [
+          0.00794003,
+          -0.00904252,
+          0.999858,
+          0.0117681
+        ],
+        [
+          -34.8231,
+          -2.99664,
+          9.80724,
+          1.6378,
+          83.23,
+          -36.053
+        ]
+      ],
+      "P4": [
+        [
+          340.567,
+          -233.626,
+          171.524
+        ],
+        [
+          0.00786272,
+          -0.00902526,
+          0.999859,
+          0.0118052
+        ],
+        [
+          -34.8218,
+          7.47366,
+          32.83,
+          2.12853,
+          49.7634,
+          -37.2321
+        ]
+      ],
+      "P5": [
+        [
+          710.245,
+          -190.669,
+          171.466
+        ],
+        [
+          0.00781615,
+          -0.00907411,
+          0.999858,
+          0.0118359
+        ],
+        [
+          -15.6449,
+          45.004,
+          -22.6979,
+          1.6834,
+          67.22,
+          -17.3303
+        ]
+      ],
+      "P6": [
+        [
+          710.267,
+          -190.688,
+          256.915
+        ],
+        [
+          0.0100928,
+          -0.00653809,
+          0.962664,
+          -0.270433
+        ],
+        [
+          1.77679,
+          39.7727,
+          -17.3145,
+          -33.5321,
+          70.5882,
+          13.291
+        ]
+      ],
+      "P7": [
+        [
+          427.283,
+          8.02025,
+          243.982
+        ],
+        [
+          0.0409292,
+          -0.00630209,
+          -0.948871,
+          0.312935
+        ],
+        [
+          27.5626,
+          20.7846,
+          17.15,
+          -30.0236,
+          77.3682,
+          41.7136
+        ]
+      ],
+      "P8": [
+        [
+          441.803,
+          19.5588,
+          242.023
+        ],
+        [
+          0.22965,
+          0.0115834,
+          -0.973159,
+          -0.0093559
+        ],
+        [
+          1.12662,
+          30.5908,
+          -1.51369,
+          1.24345,
+          87.4719,
+          -0.58522
+        ]
+      ],
+      "P9": [
+        [
+          441.743,
+          19.5423,
+          242.022
+        ],
+        [
+          0.011864,
+          -0.999896,
+          0.00290034,
+          -0.00769194
+        ],
+        [
+          1.64803,
+          0.984123,
+          29.613,
+          1.56119,
+          58.4881,
+          181.175
+        ]
+      ],
+      "P10": [
+        [
+          688.756,
+          203.079,
+          29.9916
+        ],
+        [
+          0.00775008,
+          -0.00904904,
+          0.99986,
+          0.0117431
+        ],
+        [
+          15.2891,
+          50.2633,
+          -12.4351,
+          1.3834,
+          50.978,
+          13.3922
+        ]
+      ],
+      "P11": [
+        [
+          688.765,
+          203.093,
+          296.007
+        ],
+        [
+          0.00776019,
+          -0.00907218,
+          0.99986,
+          0.0117605
+        ],
+        [
+          15.2891,
+          37.9803,
+          -27.0674,
+          1.10091,
+          77.8857,
+          14.0297
+        ]
+      ],
+      "P12": [
+        [
+          570.25,
+          7.97639,
+          295.955
+        ],
+        [
+          0.00963871,
+          -0.00700257,
+          0.974748,
+          -0.222989
+        ],
+        [
+          17.7454,
+          23.4587,
+          0.127085,
+          -25.8056,
+          75.049,
+          25.5929
+        ]
+      ],
+      "P13": [
+        [
+          570.143,
+          -200.609,
+          218.085
+        ],
+        [
+          0.00951906,
+          -0.00695957,
+          0.974747,
+          -0.223001
+        ],
+        [
+          -2.2848,
+          24.0895,
+          9.97894,
+          -30.9054,
+          57.5443,
+          14.1414
+        ]
+      ]
+    },
+    "zones": {
+      "pick": [
+        "P1",
+        "P2",
+        "P10"
+      ],
+      "transfer": [
+        "P3",
+        "P6",
+        "P7",
+        "P8",
+        "P9",
+        "P11",
+        "P12"
+      ],
+      "release": [
+        "P4",
+        "P5",
+        "P13"
+      ]
+    },
+    "paths": [
+      [
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ]
+    ],
+    "path_intervals": 100,
+    "candidates": [
+      [
+        500,
+        80
+      ],
+      [
+        50,
+        80
+      ]
+    ],
+    "probe_angles_deg": [
+      -10,
+      -1,
+      1,
+      10
+    ],
+    "angular_mode": "single_tool_axis",
+    "workspace_xyz_mm": [
+      [
+        340.567,
+        744.541
+      ],
+      [
+        -233.661,
+        286.499
+      ],
+      [
+        16.5072,
+        422.629
+      ]
+    ],
+    "orientation_mode": "home_local_xyz",
+    "orientation_xyz_deg": [
+      [
+        -40,
+        40
+      ],
+      [
+        -40,
+        40
+      ],
+      [
+        -180,
+        180
+      ]
+    ],
+    "xyz_samples": [
+      3,
+      3,
+      3
+    ],
+    "orientation_samples": [
+      3,
+      3,
+      5
+    ],
+    "supply_phases": 1,
+    "ik_policy": "home_branch",
+    "joint_limits_deg": [
+      [
+        -170,
+        170
+      ],
+      [
+        -100,
+        130
+      ],
+      [
+        -200,
+        70
+      ],
+      [
+        -270,
+        270
+      ],
+      [
+        -130,
+        130
+      ],
+      [
+        -400,
+        400
+      ]
+    ]
+  },
+  "tool_name": "teleVaccum",
+  "tool_offset_mm": [
+    18.2853,
+    2.10624,
+    330.0
+  ],
+  "tool_quat_wxyz": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "home_joints_deg": [
+    1.01033,
+    5.51008,
+    24.737,
+    1.57038,
+    58.8404,
+    -0.826919
+  ],
+  "home_tcp_mm": [
+    441.843,
+    19.5569,
+    242.052
+  ],
+  "home_quat_wxyz": [
+    0.00794363,
+    -0.00903417,
+    0.999858,
+    0.0117955
+  ],
+  "home_fk_error_mm": 0.000460689950891076,
+  "home_orientation_error_deg": 1.0984114652669954e-05,
+  "sampled_poses": 1215,
+  "rejected_poses": 243,
+  "covered_poses": 972,
+  "joint_limits_deg": [
+    [
+      -170.0,
+      170.0
+    ],
+    [
+      -100.0,
+      130.0
+    ],
+    [
+      -200.0,
+      70.0
+    ],
+    [
+      -270.0,
+      270.0
+    ],
+    [
+      -130.0,
+      130.0
+    ],
+    [
+      -400.0,
+      400.0
+    ]
+  ],
+  "joint_speed_limits_deg_s": [
+    288.0,
+    240.0,
+    297.0,
+    376.0,
+    399.0,
+    600.0
+  ],
+  "limitations": [
+    "Finite grid; no bound between sampled poses or guarantee of continuous IK branch.",
+    "No collision, dynamics, acceleration, jerk, stopping, EGM or servo feasibility analysis.",
+    "No operational safety claim; no V/W selected.",
+    "Home branch is an IK branch selection, not a continuous path proof."
+  ],
+  "mode": "box",
+  "groups": {
+    "box": {
+      "count": 1215,
+      "rejected": 243,
+      "max_step_deg": 0.0,
+      "min_sigma": 0.004518629830542576,
+      "min_sigma_pose": 1016
+    }
+  },
+  "rejections": [
+    {
+      "pose": 4,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 11,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 15,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 33,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 42,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 49,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 56,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 60,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 78,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 87,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 92,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 144,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 153,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 161,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 165,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 172,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 189,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 198,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 206,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 210,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 217,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 284,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 302,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 318,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 329,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 347,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 356,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 360,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 361,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 365,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 372,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 394,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 403,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 407,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 418,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 449,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 452,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 463,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 481,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 485,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 494,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 497,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 502,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 508,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 511,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 515,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 523,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 526,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 530,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 534,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 539,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 632,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 637,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 642,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 646,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 650,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 658,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 664,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 669,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 674,
+      "reasons": [
+        "no validated discrete IK within joint limits"
+      ]
+    },
+    {
+      "pose": 676,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 680,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 687,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 709,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 718,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 721,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 725,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 732,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 754,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 763,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 766,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 770,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 772,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 777,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 781,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 785,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 793,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 799,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 804,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 808,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 811,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 812,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 815,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 817,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 818,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 822,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 823,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 826,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 830,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 838,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 839,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 841,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 844,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 845,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 849,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 853,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 854,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 856,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 857,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 860,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 862,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 863,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 867,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 868,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 871,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 872,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 875,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 883,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 884,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 886,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 889,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 890,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 894,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 898,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 899,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 901,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 902,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 905,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 907,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 908,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 912,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 913,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 916,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 917,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 920,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 923,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 928,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 929,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 931,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 934,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 935,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 936,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 939,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 940,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 943,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 944,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 946,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 947,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 950,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 952,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 957,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 958,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 961,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 965,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 973,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 976,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 979,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 980,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 984,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 988,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 989,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 991,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 992,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 995,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 997,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1002,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1003,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1006,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1010,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1018,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1021,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1024,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1025,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1029,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1033,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1034,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1036,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1037,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1040,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1042,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1047,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1048,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1051,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1055,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1063,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1066,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1069,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1070,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1074,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1078,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1079,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1081,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1082,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1085,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1086,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1087,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1090,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1092,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1093,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1096,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1099,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1100,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1107,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1108,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1111,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1114,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1115,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1118,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1119,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1123,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1124,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1126,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1127,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1130,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1131,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1132,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1135,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1137,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1138,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1141,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1144,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1145,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1152,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1153,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1156,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1159,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1160,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1163,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1164,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1168,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1169,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1171,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1172,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1175,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1176,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1177,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1180,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1182,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1183,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1186,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1189,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1190,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1192,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1193,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1197,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1198,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1201,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1204,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1205,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1208,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1209,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1213,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    },
+    {
+      "pose": 1214,
+      "reasons": [
+        "wrist center outside geometric reach"
+      ]
+    }
+  ]
+}
