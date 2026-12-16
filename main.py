@@ -1,4 +1,4 @@
-"""Standalone multiprocessing ABB teleoperation v4 — RobotStudio VC ONLY.
+"""Standalone ABB teleoperation with RobotStudio EGM and optional real DO3 RWS.
 
 This *single main.py* contains TeleopSystem, GUI, main(), and process wiring.
 No dependency on src.teleop_app or main_legacy. On Windows spawn, importing
@@ -16,6 +16,7 @@ import multiprocessing as mp
 
 PB = r'data\nnew_ori.db3'
 BACKEND = "egm"  # Direct EGM only; interface remains unchanged
+ENABLE_RWS = False  # True: live camera and physical DO3 on the IRC5.
 
 user32 = None  # set in main() only; child import must be side-effect free
 VK_SPACE = 0x20
@@ -66,11 +67,14 @@ def _safe(fn, *args, **kwargs):
         traceback.print_exc()
 
 class TeleopSystem:
-    def __init__(self, playback_file, backend="pybullet"):
+    def __init__(self, playback_file, backend="pybullet", *, enable_rws=False):
         from src.shared_state import SharedPoseState, SharedFrameState, SharedEgmState
         from src.egm_process_bridge import MirroredPoseState, SharedControls
+        if enable_rws and playback_file:
+            raise ValueError("Physical DO3 requires a live camera")
         self.backend = backend
         self.shared_pose = SharedPoseState()
+        self.shared_do3_command = SharedPoseState() if enable_rws else None
         self.shared_frame = SharedFrameState()
         self.shared_egm = SharedEgmState()
 
@@ -115,7 +119,7 @@ class TeleopSystem:
         # Keep the working perception pipeline (camera, gesture UI and 3D filter).
         self.perception_worker = PerceptionWorker(self)
         self.egm_worker = MultiprocessEgmWorker(self)
-        self.rws_worker = RwsWorker(self) if self.backend == 'egm' and '--no-rws' not in sys.argv else None
+        self.rws_worker = RwsWorker(self) if self.shared_do3_command is not None else None
         self.threads = [
             threading.Thread(target=self.perception_worker.run, name="PerceptionTh", daemon=True),
             threading.Thread(target=self.egm_worker.run, name="EgmTh", daemon=True),
@@ -163,7 +167,8 @@ def main():
             'Source version mismatch: worker_direct_egm expects ToolRotation.alpha_world'
         )
 
-    system = TeleopSystem(playback_file=PB, backend=BACKEND)
+    system = TeleopSystem(playback_file=None if ENABLE_RWS else PB, backend=BACKEND,
+                          enable_rws=ENABLE_RWS)
     system.start_all()
 
     win_name = "Teleoperation Pipeline"
@@ -246,7 +251,9 @@ def main():
                         if rws is None or rws.get("age_s", 99.0) > 3.0 or not rws.get("online"):
                             rws_txt, rws_col = "RWS: offline", (0, 165, 255)
                         else:
-                            rws_txt = f"RWS: {rws.get('opmode', '?')} | {rws.get('ctrl', '?')} | gripper {rws.get('gripper_txt') or '?'}"
+                            do3 = rws.get("do3")
+                            do3_text = {0: "0 RELEASE", 1: "1 SUCTION"}.get(do3, "?")
+                            rws_txt = f"RWS: {rws.get('opmode', '?')} | {rws.get('ctrl', '?')} | DO3 {do3_text}"
                             rws_col = (0, 255, 0)
                             warns += rws.get("warnings", [])
                             for ev in rws.get("events", []):
@@ -289,7 +296,8 @@ if __name__ == "__main__":
     print('[TIMER] Windows timeBeginPeriod(1): ' +
           ('EXPERIMENTAL / ENABLED' if use_timer_1ms else 'DISABLED (v1-matched)'),
           flush=True)
-    print('[SAFETY] RobotStudio VC ONLY. SPACE is not an emergency stop.', flush=True)
+    print(f'[RWS] Physical DO3 {"enabled" if ENABLE_RWS else "disabled"}', flush=True)
+    print('[SAFETY] SPACE is an application-level control.', flush=True)
 
     if use_timer_1ms:
         # OPTIONAL controlled A/B experiment INSIDE the real application.

@@ -94,8 +94,9 @@ class RwsClient:
         raise RwsError("signal value missing")
 
     def set_signal(self, path, value):
+        if value not in (0, 1):
+            raise ValueError("Digital output must be 0 or 1")
         status, raw = self._request(path + "?action=set", {"lvalue": int(value)})
         if status not in (200, 204):
             detail = error_text(raw)
-            hint = " | likely: signal Access Level is not All" if status == 500 and "iosystem" in detail else ""
-            raise RwsError(f"set {path} -> {status}: {detail}{hint}")
+            raise RwsError(f"set {path} -> {status}: {detail}")

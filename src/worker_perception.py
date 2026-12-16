@@ -10,11 +10,9 @@ from src.module_tracker import HandTrackerNode
 from src.module_filter import Position3DFilter, GestureDebouncer
 
 GESTURE_ROT = {"Pointing_Up": 1, "Victory": -1}                  # CW = +1, CCW = -1
-GESTURE_GRIPPER = {"Open_Palm": "Open", "Closed_Fist": "Close"}
+GESTURE_DO3 = {"Closed_Fist": 1, "Open_Palm": 0}
+PYBULLET_GRIPPER = {1: "Close", 0: "Open"}
 ROT_TEXT = {1: "CW", -1: "CCW", 0: "-"}
-
-# State the gripper is in when nothing is commanded: the real gripper is normally closed, PyBullet starts open
-GRIPPER_START = {"egm": "Close", "pybullet": "Open"}
 
 
 def _pop_latest_matched_result(tracker, pending, last_result_timestamp_ms):
@@ -55,7 +53,10 @@ class PerceptionWorker:
         print("[Perception] Initializing...")
         
         TCP_INDEX = 0
-        gripper_state = GRIPPER_START.get(getattr(self.sys, "backend", "pybullet"), "Open")
+        sim_gripper = getattr(self.sys, "backend", None) == "pybullet"
+        gripper_state = "Open" if sim_gripper else None
+        do3_command = getattr(self.sys, "shared_do3_command", None)
+        previous_do3 = None
         
         camera = RealSenseNode(playback_file=self.sys.playback_file)
         tracker = HandTrackerNode(model_path='model/gesture_recognizer.task')
@@ -126,7 +127,7 @@ class PerceptionWorker:
                 color_img = tracker.draw_skeleton(color_img)
                 landmarks = tracker.get_all_landmarks_pixel(color_img)
                 gesture_raw, gesture_score = tracker.get_gesture()
-                gesture_valid = gesture_raw if (gesture_raw in GESTURE_ROT or gesture_raw in GESTURE_GRIPPER) else None
+                gesture_valid = gesture_raw if (gesture_raw in GESTURE_ROT or gesture_raw in GESTURE_DO3) else None
 
                 rot_cmd = 0
                 confirmed = None
@@ -136,8 +137,14 @@ class PerceptionWorker:
                     else:
                         debouncer.reset()
                     rot_cmd = GESTURE_ROT.get(confirmed, 0)
-                    if confirmed in GESTURE_GRIPPER:
-                        gripper_state = GESTURE_GRIPPER[confirmed]
+
+                # A confirmed gesture can command DO3 even when wrist depth is missing.
+                do3 = GESTURE_DO3.get(confirmed)
+                if do3_command is not None and do3 != previous_do3:
+                    do3_command.write(do3, frame_received_mono)
+                    previous_do3 = do3
+                if sim_gripper and do3 is not None:
+                    gripper_state = PYBULLET_GRIPPER[do3]
 
                 log_data_dict = {
                     "wall_time_s": time.time(), "frame_timestamp_s": t_s,
@@ -153,9 +160,13 @@ class PerceptionWorker:
                 }
 
                 if landmarks:
-                    g_color = (0, 0, 255) if gripper_state == "Close" else (0, 255, 0)
-                    cv2.putText(color_img, f"Gripper: {gripper_state}", (20, 90),
-                                cv2.FONT_HERSHEY_SIMPLEX, 1, g_color, 2, cv2.LINE_AA)
+                    if do3_command is not None and do3 is not None:
+                        cv2.putText(color_img, f"DO3 command: {do3}", (20, 90),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2, cv2.LINE_AA)
+                    elif sim_gripper:
+                        g_color = (0, 0, 255) if gripper_state == "Close" else (0, 255, 0)
+                        cv2.putText(color_img, f"Gripper: {gripper_state}", (20, 90),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 1, g_color, 2, cv2.LINE_AA)
                     
                     if self.sys.teleop_active:
                         g_txt, g_col = f"Gesture: {gesture_raw or '-'} ({gesture_score:.2f}) -> {confirmed or '-'}", (0, 255, 255)
@@ -218,4 +229,3 @@ class PerceptionWorker:
             tracker.close()
             camera_log.close()
             camera.stop()
-            
