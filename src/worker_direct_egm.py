@@ -14,7 +14,7 @@ from src.motion_profile import OnlineTranslation
 
 BIND_IP = '127.0.0.1'
 PORT = 6510
-MAX_V_MPS = .150  # VC response test: 150 mm/s ceiling (was 100)
+MAX_V_MPS = .26221  # VC response test: 150 mm/s ceiling (was 100)
 MAX_A_MPS2 = .600  # 600 mm/s^2, reference acceleration limit
 MAX_LINEAR_JERK_MPS3 = 20.0  # reference jerk ceiling
 STOP_MAX_A_MPS2 = 1.20  # normal SPACE stop, VC only
@@ -29,7 +29,7 @@ HAND_STALE_S = .20
 CAM_TO_EGM_FIXED = np.array([[ 0.,  0., -1.],
                              [ 1.,  0.,  0.],
                              [ 0., -1.,  0.]])
-GAIN = 1.5
+GAIN = 1
 JOINT_LIMITS_DEG = [(-170.0,170.0),(-100.0,130.0),(-200.0,70.0),(-270.0,270.0),(-130.0,130.0),(-360.0,360.0)]
 JOINT_MARGIN_DEG = 5.0
 WRIST_SINGULARITY_MARGIN_DEG = 5.0

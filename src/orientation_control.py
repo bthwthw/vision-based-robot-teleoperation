@@ -15,7 +15,7 @@ from scipy.spatial.transform import Rotation as R
 from src.motion_profile import PolynomialStop3D
 
 CMD_SPEED = math.radians(20.0)
-MAX_REF_SPEED = math.radians(45.0)  # generous catch-up ceiling; not the commanded speed
+MAX_REF_SPEED = math.radians(23.86)  # generous catch-up ceiling; not the commanded speed
 MAX_REF_ACC = 3.5  # rad/s^2
 STOP_DECEL = 4.0  # rad/s^2: normal braking (VC-only)
 MAX_ANG_JERK = 60.0  # rad/s^3, active angular reference
