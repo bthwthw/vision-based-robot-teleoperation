@@ -15,12 +15,12 @@ from scipy.spatial.transform import Rotation as R
 from src.motion_profile import PolynomialStop3D
 
 CMD_SPEED = math.radians(20.0)
-MAX_REF_SPEED = math.radians(23.86)  # generous catch-up ceiling; not the commanded speed
-MAX_REF_ACC = 3.5  # rad/s^2
-STOP_DECEL = 4.0  # rad/s^2: normal braking (VC-only)
-MAX_ANG_JERK = 60.0  # rad/s^3, active angular reference
-STOP_ANG_JERK = 120.0  # rad/s^3: shorter polynomial braking
-REARM_TOL = math.radians(0.8)  # require near-caught-up feedback before re-arm
+MAX_REF_SPEED = math.radians(23.86)     # rad/s
+MAX_REF_ACC = 1.753                     # rad/s^2
+STOP_DECEL = 4.0                        # rad/s^2: normal braking (VC-only)
+MAX_ANG_JERK = 18.302                   # rad/s^3, active angular reference
+STOP_ANG_JERK = 120.0                   # rad/s^3: shorter polynomial braking
+REARM_TOL = math.radians(0.8)           # require near-caught-up feedback before re-arm
 # Saturation applies to target ahead of *actual*, not to total tool rotation.
 # Wider than v1.1 (10/5 deg), but below old 25/12 deg: Tool X once lagged ~20 deg.
 MAX_TARGET_LEAD = math.radians(16.0)

@@ -14,7 +14,7 @@ import multiprocessing as mp
 
 # call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 
 
-PB = r'data\nnew_ori.db3'
+PB = r'data\nnew_ket hop.db3' # None # 
 BACKEND = "egm"  # Direct EGM only; interface remains unchanged
 ENABLE_RWS = False  # True: live camera and physical DO3 on the IRC5.
 

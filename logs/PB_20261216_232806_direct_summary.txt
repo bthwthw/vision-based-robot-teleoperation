@@ -1,0 +1,76 @@
+DIRECT EGM EVALUATION: logs\PB_20261216_232806_direct_met.csv
+Samples=12635 active=8277 duration=50.53s
+Active duration=32.87s
+NOTE: Apparent motion lag is NOT exposure-to-robot latency.
+
+[ALL]
+perception_ms: mean=43.43 median=54.47 p95=62.95 max=101.37
+vision_age_ms: mean=33.26 median=30.99 p95=85.22 max=170.21
+egm_rx_interval_ms: mean=4.00 median=1.28 p95=18.93 max=94.26
+egm_packet_process_ms: mean=0.66 median=0.60 p95=1.16 max=5.23
+target_ref_gap_mm: mean=1.97 median=0.24 p95=7.94 max=17.09
+ref_follow_error_mm: mean=3.91 median=0.82 p95=12.22 max=16.85
+raw_target_error_mm: mean=5.81 median=1.60 p95=18.46 max=27.04
+actual_speed_mm_s: mean=25.76 median=5.34 p95=80.60 max=110.86
+ref_speed_mm_s: mean=39.91 median=42.02 p95=87.41 max=113.27
+command_speed_mm_s: mean=39.85 median=41.81 p95=87.44 max=113.29
+
+[ACTIVE]
+perception_ms: mean=45.58 median=56.14 p95=62.94 max=71.06
+vision_age_ms: mean=31.88 median=29.66 p95=83.28 max=116.58
+egm_rx_interval_ms: mean=3.99 median=1.31 p95=19.06 max=79.52
+egm_packet_process_ms: mean=0.68 median=0.61 p95=1.19 max=5.23
+target_ref_gap_mm: mean=3.01 median=2.22 p95=8.96 max=17.09
+ref_follow_error_mm: mean=5.73 median=6.19 p95=12.93 max=16.85
+raw_target_error_mm: mean=8.63 median=9.02 p95=19.53 max=27.04
+actual_speed_mm_s: mean=36.87 median=39.00 p95=84.75 max=110.86
+ref_speed_mm_s: mean=39.91 median=42.02 p95=87.41 max=113.27
+command_speed_mm_s: mean=39.85 median=41.81 p95=87.44 max=113.29
+
+[TIMING — SPACE ACTIVE, ms]
+Metric                             Mean    Median       P95       Max       N
+-----------------------------------------------------------------------------
+Perception measured span          45.58     56.14     62.94     71.06    8277
+Published pose age                31.88     29.66     83.28    116.58    8277
+EGM inter-arrival interval         3.99      1.31     19.06     79.52    8277
+EGM Python processing              0.68      0.61      1.19      5.23    8277
+NOTE: No fixed 40/100 ms event thresholds or inferred statistical outlier flags.
+NOTE: Perception span does not establish full MediaPipe inference latency.
+
+[VC REAL-TIME FACTOR: ABB elapsed / PC elapsed]
+Longest segment: 50.536s ABB / 50.527s PC = 1.000x
+2s PC windows: median=1.007, P05=0.997, P95=1.019, n=98
+This factor describes VC execution vs PC time, not physical robot servo speed.
+
+[ROTATION STOP — ABB time; 500ms path, 1000ms settle]
+No complete 500ms moving stop events
+Settling: within 0.2deg of 1s terminal pose, continuously for >=80ms; N/A if interrupted.
+Net 500ms angle is NOT used as stopping distance: it hides reverse motion.
+
+[TRANSLATION SPACE RELEASE — ABB time; 500ms path, 1000ms settle]
+Valid release events: 7; MOVING >=20mm/s: 3, LOW_SPEED 5-20mm/s: 1, NEAR_IDLE <5mm/s: 3
+  pre_actual_speed_mm_s: median=72.91mm/s IQR=62.42-78.59mm/s (n=3)
+  forward_excursion_mm: median=14.09mm IQR=13.73-15.84mm (n=3)
+  return_from_peak_mm: median=0.24mm IQR=0.23-0.27mm (n=3)
+  total_translation_path_mm: median=14.38mm IQR=14.01-16.17mm (n=3)
+  time_to_forward_peak_ms_abb: median=344.00ms IQR=342.00-352.00ms (n=3)
+  settling_time_ms_abb: median=408.00ms IQR=394.00-412.00ms (n=3)
+Settling: within 0.25mm of 1s terminal pose, continuously for >=80ms; N/A if interrupted.
+Angular reference tracking RMSE: 0.000deg (SPACE-active)
+NOTE: Do not treat uncalibrated raw-hand xcorr lag as end-to-end latency.
+
+[ACTIVE RMSE, mm]
+raw_target_error_mm: 11.019
+target_ref_gap_mm: 4.285
+ref_follow_error_mm: 7.359
+raw_actual_x: 10.906
+ref_actual_x: 7.276
+raw_actual_y: 1.411
+ref_actual_y: 0.982
+raw_actual_z: 0.692
+ref_actual_z: 0.504
+
+[Apparent target-to-actual motion lag]
+DISABLED / UNCALIBRATED: raw-hand xcorr is not a validated end-to-end latency metric.
+
+[Vision] 1017/1017 valid frames

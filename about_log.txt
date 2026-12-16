@@ -11,3 +11,12 @@ PB_20261202_222619: LP filter = 20
 
 PB_20261203_154052: PP gain = 8 
 PB_20261203_154310: PP gain = 7
+
+Sau khi tính A max và Jerk max, dữ liệu:
++ PB_20261216_214913: tool z (phím 6)
++ PB_20261216_232249: tool x (phím 4)
++ PB_20261216_232444: tool y (phím 5), khúc cuối bị block k làm gì được, bổ sung logic cho phép nhả block, bằng cách chỉ cho phép hướng ngược lại hay sao đó, cử chỉ làm tiến gần kì dị mới bị block thoi 
++ PB_20261216_232806: back forth
++ PB_20261216_232942: left right
++ PB_20261216_233102: up down
++ PB_20261216_233359: kết hợp

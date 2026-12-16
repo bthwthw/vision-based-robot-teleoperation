@@ -74,7 +74,7 @@ class PerceptionWorker:
         
         tcp_filter = Position3DFilter(min_cutoff=0.005, beta=20.0, cutoff_max=15.0, reject_max_jump_mps=2.18, slew_limit_mps=1.0)
         debouncer = GestureDebouncer(min_score=0.7, press_s=0.15, release_s=0.0,
-                                     min_score_by_label={"Open_Palm": 0.5, "Closed_Fist": 0.6, "Victory": 0.6})
+                                     min_score_by_label={"Open_Palm": 0.5, "Closed_Fist": 0.6, "Victory": 0.6, "Pointing_Up": 0.6})
         
         try:
             while self.sys.is_running:

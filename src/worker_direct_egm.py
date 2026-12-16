@@ -14,11 +14,11 @@ from src.motion_profile import OnlineTranslation
 
 BIND_IP = '127.0.0.1'
 PORT = 6510
-MAX_V_MPS = .26221  # VC response test: 150 mm/s ceiling (was 100)
-MAX_A_MPS2 = .600  # 600 mm/s^2, reference acceleration limit
-MAX_LINEAR_JERK_MPS3 = 20.0  # reference jerk ceiling
-STOP_MAX_A_MPS2 = 1.20  # normal SPACE stop, VC only
-STOP_MAX_JERK_MPS3 = 40.0  # normal SPACE stop, VC only
+MAX_V_MPS = .26221              # VC response test: 150 mm/s ceiling (was 100)
+MAX_A_MPS2 = .84556              # 600 mm/s^2, reference acceleration limit
+MAX_LINEAR_JERK_MPS3 = 8.82731    # reference jerk ceiling
+STOP_MAX_A_MPS2 = 1.20          # normal SPACE stop, VC only
+STOP_MAX_JERK_MPS3 = 40.0       # normal SPACE stop, VC only
 MAX_HAND_STEP_M = .060
 HAND_STALE_S = .20
 # Hand-camera -> EGM Cartesian frame, FIXED (RobotStudio VC only).
