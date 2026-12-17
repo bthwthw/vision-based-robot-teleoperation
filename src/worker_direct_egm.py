@@ -3,24 +3,32 @@ No cuRobo / PyBullet / RWS. Refuses non-loopback peers and bind interfaces.
 Not a safety-rated real-robot controller.
 """
 import math
+from copy import deepcopy
 import socket
 import time
 import numpy as np
 from src import egm_pb2
 from src.direct_egm_metrics import EgmMetricsLogger
 from src.egm_timebase import EgmTimebase
-from src.orientation_control import ToolRotation, wxyz_to_rotation, rotation_to_wxyz, MAX_REF_SPEED
+from src.orientation_control import ToolRotation, wxyz_to_rotation, rotation_to_wxyz, MAX_REF_SPEED, REARM_TOL
 from src.motion_profile import OnlineTranslation
+from src.motion_guard import check_candidate, pose_warning, model_matches, branch_joints, normalized_sigma_min
 
 BIND_IP = '127.0.0.1'
 PORT = 6510
-MAX_V_MPS = .26221              # VC response test: 150 mm/s ceiling (was 100)
+MAX_V_MPS = .26221              # BT1 design ceiling; active cap in motion_profile
 MAX_A_MPS2 = .84556              # 600 mm/s^2, reference acceleration limit
 MAX_LINEAR_JERK_MPS3 = 8.82731    # reference jerk ceiling
 STOP_MAX_A_MPS2 = 3.00          # normal SPACE stop, VC only
 STOP_MAX_JERK_MPS3 = 102.17       # normal SPACE stop, VC only
 MAX_HAND_STEP_M = .060
 HAND_STALE_S = .20
+# VC shutdown confirmation, measured feedback (not a safety-rated stop).
+SHUTDOWN_TIMEOUT_S = 2.0
+SHUTDOWN_DWELL_S = .10
+SHUTDOWN_LINEAR_MM_S = 1.0
+SHUTDOWN_ANGULAR_DEG_S = .2
+SHUTDOWN_JOINT_DEG_S = .5
 # Hand-camera -> EGM Cartesian frame, FIXED (RobotStudio VC only).
 # RealSense camera: +X right, +Y down, +Z away from camera.
 # EGM Cartesian:   camera +X -> Y, +Y -> -Z, +Z -> -X.
@@ -30,9 +38,6 @@ CAM_TO_EGM_FIXED = np.array([[ 0.,  0., -1.],
                              [ 1.,  0.,  0.],
                              [ 0., -1.,  0.]])
 GAIN = 1
-JOINT_LIMITS_DEG = [(-170.0,170.0),(-100.0,130.0),(-200.0,70.0),(-270.0,270.0),(-130.0,130.0),(-360.0,360.0)]
-JOINT_MARGIN_DEG = 5.0
-WRIST_SINGULARITY_MARGIN_DEG = 5.0
 
 
 class DirectEgmWorker:
@@ -44,9 +49,12 @@ class DirectEgmWorker:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         if hasattr(socket, 'SIO_UDP_CONNRESET'):
             sock.ioctl(socket.SIO_UDP_CONNRESET, False)
-        sock.bind((BIND_IP, PORT))
+        bind_ip, peer_ip, port = getattr(self.sys, "egm_endpoint", (BIND_IP, "127.0.0.1", PORT))
+        if (bind_ip, peer_ip) != ("127.0.0.1", "127.0.0.1"):
+            raise RuntimeError("Non-loopback motion disabled pending RC commissioning")
+        sock.bind((bind_ip, port))
         sock.settimeout(.2)
-        print(f'[DIRECT EGM / VIRTUAL ONLY] Listening on {BIND_IP}:{PORT}')
+        print(f'[DIRECT EGM / VIRTUAL ONLY] Listening on {bind_ip}:{port}')
         last_hand_ts = None
         last_hand_tick = -1e9
         last_hand = None
@@ -78,54 +86,40 @@ class DirectEgmWorker:
         metrics = EgmMetricsLogger(session_prefix=self.sys.log_prefix)
         self.metrics_path = metrics.path
         last_actual = last_ref = None
+        last_actual_rot = last_joints = None
         last_sample_t = None
         diag_last_loop_end_s = None  # EGM_DIAG_DESIRED_V_TIMING_V1
         prev_armed = False
         last_pressed = False
+        guard_braking = False
+        guard_status = ''
+        last_guard_message = ''
+        last_guard_until = 0.
+        model_ok = False
+        model_check_t = -1e9
+        shutdown_deadline = None
+        shutdown_dwell = 0.
         try:
-            while self.sys.is_running:
-                try:
-                    dat, peer = sock.recvfrom(4096)
-                except socket.timeout:
-                    if time.perf_counter() - rx_last > .5:
-                        self.sys.shared_egm.write_status({
-                            'linked': False, 'was_linked': had_feedback,
-                            'controller_ready': False, 'armed': False,
-                            'controller_reason': 'NO EGM UDP FEEDBACK',
-                            'warnings': ['EGM feedback missing - restart/check EGM routine']})
-                        needs_release = True
-                        controller_ready_last = False
-                        anchored = False
-                        inhibit = True
-                        prev_time = None
-                        timebase.reset()
-                        rotation.enabled_last = False
-                        rotation.require_release = False
-                        rotation.ref = None
-                        rotation.target = None
-                        prev_rot_cmd = 0
-                        prev_sent_rot = None
-                        motion.position = None
-                        motion.stop_profile = None
-                        ref = None
-                        vel[:] = 0
-                        peer_last = None
-                    continue
-                if peer[0] != '127.0.0.1':
-                    print('[DIRECT EGM] Rejected non-loopback peer', peer)
-                    continue
-                t = time.perf_counter()
-                diag_track_called = False  # EGM_DIAG_DESIRED_V_TIMING_V1
-                dt_rx_ms = None if last_sample_t is None else (t-last_sample_t)*1000.0
-                rx_last = t
-                if peer_last is not None and peer != peer_last:
-                    anchored = False
-                    inhibit = True
+            while True:
+                closing = not self.sys.is_running
+                if closing:
+                    if shutdown_deadline is None:
+                        shutdown_deadline = time.perf_counter()+SHUTDOWN_TIMEOUT_S
+                    if time.perf_counter() >= shutdown_deadline:
+                        print('[DIRECT EGM] Shutdown timeout: actual stop NOT confirmed; controller stop required')
+                        self.shutdown_result = 'TIMEOUT_UNCONFIRMED'
+                        break
+                if peer_last is not None and time.perf_counter() - rx_last > .5:
+                    self.sys.shared_egm.write_status({
+                        'linked': False, 'was_linked': had_feedback,
+                        'controller_ready': False, 'armed': False,
+                        'controller_reason': 'NO EGM UDP FEEDBACK',
+                        'warnings': ['EGM feedback missing - restart/check EGM routine']})
                     needs_release = True
                     controller_ready_last = False
-                    ref = None
-                    motion.position = None
-                    motion.stop_profile = None
+                    anchored = False
+                    inhibit = True
+                    prev_time = None
                     timebase.reset()
                     rotation.enabled_last = False
                     rotation.require_release = False
@@ -133,7 +127,23 @@ class DirectEgmWorker:
                     rotation.target = None
                     prev_rot_cmd = 0
                     prev_sent_rot = None
-                peer_last = peer
+                    motion.position = None
+                    motion.stop_profile = None
+                    ref = None
+                    vel[:] = 0
+                    peer_last = None
+                    guard_braking = False
+                    model_check_t = -1e9
+                try:
+                    dat, peer = sock.recvfrom(4096)
+                except socket.timeout:
+                    continue
+                if peer[0] != peer_ip:
+                    print('[DIRECT EGM] Rejected non-loopback peer', peer)
+                    continue
+                t = time.perf_counter()
+                diag_track_called = False  # EGM_DIAG_DESIRED_V_TIMING_V1
+                dt_rx_ms = None if last_sample_t is None else (t-last_sample_t)*1000.0
                 msg = egm_pb2.EgmRobot()
                 try:
                     msg.ParseFromString(dat)
@@ -151,6 +161,26 @@ class DirectEgmWorker:
                     quat /= qnorm
                 except Exception:
                     continue
+                rx_last = t
+                if peer_last is not None and peer != peer_last:
+                    anchored = False
+                    inhibit = True
+                    needs_release = True
+                    controller_ready_last = False
+                    ref = None
+                    motion.position = None
+                    motion.stop_profile = None
+                    timebase.reset()
+                    rotation.enabled_last = False
+                    rotation.require_release = False
+                    rotation.ref = None
+                    rotation.target = None
+                    prev_rot_cmd = 0
+                    prev_sent_rot = None
+                if peer_last is None or peer_last != peer:
+                    guard_braking = False
+                    model_check_t = -1e9
+                peer_last = peer
                 had_feedback = True
                 # START OF SESSION: freeze at actual TCP, never jump to a cuRobo 'Home'.
                 if ref is None:
@@ -165,6 +195,9 @@ class DirectEgmWorker:
                 dt = tick.dt_s
                 prev_time = t
                 fb_rot = wxyz_to_rotation(quat)
+                if t-model_check_t >= .1:
+                    model_ok = model_matches(xyz,fb_rot,joints)
+                    model_check_t = t
                 if tick.fault:
                     # Cancel all commands; require SPACE release to re-arm.
                     inhibit, anchored = True, False
@@ -196,6 +229,8 @@ class DirectEgmWorker:
                     print('[DIRECT EGM] Controller:', controller_reason)
                     last_controller_message = controller_reason
                 if not controller_ready or (controller_ready and not controller_ready_last):
+                    guard_braking = False
+                    guard_status = ''
                     # Never keep a previous clutch anchor across a controller stop/restart.
                     needs_release = True
                     anchored = False
@@ -211,10 +246,41 @@ class DirectEgmWorker:
                 hp = np.asarray(pose['position'], dtype=float) if fresh_hand and pose is not None and pose.get('position') is not None else None
                 if hp is not None and (hp.shape != (3,) or not np.isfinite(hp).all()):
                     hp = None
-                pressed = bool(self.sys.teleop_active)
+                if hasattr(self.sys, 'control_snapshot'):
+                    pressed, selected_axis, gui_fresh, space_down = self.sys.control_snapshot()
+                else:
+                    pressed = bool(self.sys.teleop_active)
+                    gui_fresh, space_down = True, pressed
+                    selected_axis = str(getattr(self.sys,'selected_tool_axis','Z'))
+                if closing:
+                    pressed = False
+                    space_down = False
+                physically_released = gui_fresh and not space_down
+                if not model_ok:
+                    needs_release = True
+                    inhibit = True
+                if not gui_fresh or (space_down and not pressed):
+                    needs_release = True
+                    inhibit = True
                 event = ('PRESS' if pressed else 'RELEASE') if pressed != last_pressed else ''
                 last_pressed = pressed
                 raw_target = None
+                if guard_braking and motion.settled and not rotation.braking:
+                    if not (pressed and anchored and hp is not None and not inhibit and not needs_release):
+                        guard_braking = False
+                    elif (rotation.ref*fb_rot.inv()).magnitude() <= REARM_TOL and np.linalg.norm(motion.position-xyz) <= .005:
+                        # Geometry/lead stop only: wait for feedback, then allow the
+                        # next command through the same preview without imposing
+                        # the normal clutch-release gesture latch or snapping ref.
+                        guard_braking = False
+                        rotation.enabled_last = True
+                        p_hand0, p_tcp0 = hp.copy(), motion.position.copy()
+                preview = bool(controller_ready and not tick.fault and model_ok and pressed
+                               and not inhibit and not needs_release and hp is not None
+                               and not guard_braking and motion.position is not None
+                               and rotation.ref is not None)
+                if preview:
+                    previous_motion, previous_rotation = deepcopy(motion), deepcopy(rotation)
                 if not controller_ready:
                     inhibit = True
                     anchored = False
@@ -224,35 +290,46 @@ class DirectEgmWorker:
                 elif not pressed:
                     # Ordinary operator stop: do not latch/snap to feedback.
                     # Continue a finite time-polynomial stop in ABB clock time.
-                    if not tick.fault:
+                    if not tick.fault and physically_released and model_ok:
                         needs_release = False
-                    inhibit = False
+                        inhibit = False
                     anchored = False
                     last_hand = None
                     ref = motion.stop(dt).copy()
                     vel = motion.velocity.copy()
                     reason = 'SOFT STOP XYZ' if motion.braking else 'HOLD STOP POSE XYZ'
+                elif not model_ok:
+                    anchored = False
+                    ref = motion.stop(dt).copy()
+                    vel = motion.velocity.copy()
+                    reason = 'BLOCKED: TCP / JOINT MODEL MISMATCH'
+                elif guard_braking:
+                    ref = motion.stop(dt).copy()
+                    vel = motion.velocity.copy()
+                    reason = 'GUARD BRAKING: '+guard_status
                 elif needs_release:
                     inhibit = True
                     anchored = False
-                    ref = motion.reset(xyz).copy()
-                    vel[:] = 0
+                    ref = motion.stop(dt).copy()
+                    vel = motion.velocity.copy()
                     reason = 'WAIT: RELEASE SPACE AFTER EGM RESTART'
                 elif inhibit:
-                    ref = motion.reset(xyz).copy()
-                    vel[:] = 0
+                    ref = motion.stop(dt).copy()
+                    vel = motion.velocity.copy()
                     reason = 'INHIBITED: release SPACE to re-arm'
                 elif hp is None:
                     inhibit = True
                     anchored = False
-                    ref = motion.reset(xyz).copy()
-                    vel[:] = 0
+                    needs_release = True
+                    ref = motion.stop(dt).copy()
+                    vel = motion.velocity.copy()
                     reason = 'INHIBITED: missing/stale hand tracking'
                 elif last_hand is not None and np.linalg.norm(hp-last_hand) > MAX_HAND_STEP_M:
                     inhibit = True
                     anchored = False
-                    ref = motion.reset(xyz).copy()
-                    vel[:] = 0
+                    needs_release = True
+                    ref = motion.stop(dt).copy()
+                    vel = motion.velocity.copy()
                     reason = 'INHIBITED: hand tracking jump'
                 else:
                     if not anchored:
@@ -279,7 +356,7 @@ class DirectEgmWorker:
                         offset = GAIN * (CAM_TO_EGM_FIXED @ delta)
                         target = p_tcp0+offset
                         raw_target = target.copy()
-                        ref = motion.track(target, dt).copy()
+                        ref = motion.track(target, dt, feedback=xyz).copy()
                         diag_track_called = True  # EGM_DIAG_DESIRED_V_TIMING_V1
                         vel = motion.velocity.copy()
                         reason = 'ACTIVE: ONLINE TRAJECTORY'
@@ -301,13 +378,11 @@ class DirectEgmWorker:
                     reason = 'EGM MCI ERROR - release SPACE'
                 # Normal rotation stops use a polynomial profile (Ch. 5).
                 # Fault/guard handling may still cancel immediately: VC ONLY.
-                selected_axis = str(getattr(self.sys, 'selected_tool_axis', None) or
-                                    {4:'X',5:'Y',6:'Z'}.get(getattr(self.sys,'selected_joint',6),'Z')).upper()
+                selected_axis = str(selected_axis).upper()
                 rot_cmd = int(np.sign(pose.get('rot_cmd', 0))) if pose is not None and fresh_hand else 0
                 rot_enabled = bool(pressed and anchored and not inhibit and not needs_release
-                                   and controller_ready and not tick.fault and hp is not None)
-                near_limits = any(q<=lo+JOINT_MARGIN_DEG or q>=hi-JOINT_MARGIN_DEG for q,(lo,hi) in zip(joints, JOINT_LIMITS_DEG))
-                near_singular = abs(joints[4])<WRIST_SINGULARITY_MARGIN_DEG
+                                   and controller_ready and not tick.fault and hp is not None
+                                   and model_ok and not guard_braking)
                 pre_stop_lead = math.degrees((rotation.ref*fb_rot.inv()).magnitude()) if rotation.ref is not None else 0.0
                 if event == 'RELEASE':
                     stop_type = 'SPACE_RELEASE_WHILE_ROTATING' if prev_rot_cmd else 'SPACE_RELEASE_AFTER_STOP'
@@ -315,8 +390,47 @@ class DirectEgmWorker:
                     stop_type = 'GESTURE_STOP'
                 else:
                     stop_type = ''
-                out_rot, rot_status = rotation.update(fb_rot, selected_axis, rot_cmd, dt, rot_enabled,
-                                                      joint_warning=(near_limits or near_singular))
+                out_rot, rot_status = rotation.update(fb_rot, selected_axis, rot_cmd, dt, rot_enabled)
+                if preview and rot_enabled:
+                    baseline = (previous_motion.position, previous_rotation.ref)
+                    rejected = check_candidate(motion,rotation,xyz,fb_rot,joints,baseline,dt)
+                    if rejected:
+                        # Discard the unsent step. Brake along the last accepted
+                        # reference, never jump to actual feedback to satisfy a guard.
+                        motion, rotation = previous_motion, previous_rotation
+                        ref = motion.stop(dt).copy()
+                        vel = motion.velocity.copy()
+                        if not rotation.braking:
+                            rotation._start_soft_stop('GEOMETRY_GUARD')
+                        out_rot = rotation._advance_soft_stop(dt)
+                        rotation.enabled_last = False
+                        rotation.prev_cmd = 0
+                        rot_enabled = False
+                        guard_status = rejected
+                        last_guard_message = 'GUARD: '+rejected
+                        last_guard_until = t+1.0
+                        guard_braking = True
+                        diag_track_called = False
+                        reason = 'GUARD BRAKING: '+rejected
+                        rot_status = reason
+                    else:
+                        guard_status = ''
+                if guard_braking:
+                    rot_status = 'GUARD BRAKING: '+guard_status
+                sigma_ref = None
+                if controller_ready and model_ok:
+                    q_feedback = np.deg2rad(joints)
+                    solution = branch_joints(ref,out_rot,q_feedback)
+                    sigma_ref = normalized_sigma_min(solution[0])
+                    near_warning = pose_warning(ref,out_rot,q_feedback,solution,sigma_ref)
+                else:
+                    near_warning = ''
+                warning = ('GUARD: '+guard_status) if guard_braking else near_warning
+                if not warning and t < last_guard_until:
+                    warning = last_guard_message
+                if not model_ok:
+                    warning = 'TCP / JOINT MODEL MISMATCH'
+
                 if rotation.stop_peak_speed is not None and rotation.stop_peak_speed > MAX_REF_SPEED*(1+1e-8):
                     rot_status += ' | STOP SPEED LIMIT EXCEEDED (VC)'
                 prev_rot_cmd = rot_cmd if rot_enabled else 0
@@ -357,7 +471,24 @@ class DirectEgmWorker:
                 diag_send_end_s = time.perf_counter()
                 sample_finish = time.perf_counter()
                 dt_sample = dt if not tick.fault and dt>0 else None
-                actual_speed = None if dt_sample is None or dt_sample <= 0 else float(np.linalg.norm(xyz-last_actual)/dt_sample*1000)
+                actual_speed = None if dt_sample is None or last_actual is None else float(np.linalg.norm(xyz-last_actual)/dt_sample*1000)
+                actual_angular_speed = (None if dt_sample is None or last_actual_rot is None else
+                                        math.degrees((fb_rot*last_actual_rot.inv()).magnitude()/dt_sample))
+                actual_joint_speed = (None if dt_sample is None or last_joints is None else
+                                      float(np.max(np.abs(joints-last_joints))/dt_sample))
+                shutdown_state = ''
+                if closing:
+                    # Actual velocity must be low on continuous ABB samples;
+                    # keep holding and replying until observed settled.
+                    stationary = (dt_sample is not None and tick.seq_step == 1
+                                  and actual_speed is not None and actual_speed <= SHUTDOWN_LINEAR_MM_S
+                                  and actual_angular_speed is not None and actual_angular_speed <= SHUTDOWN_ANGULAR_DEG_S
+                                  and actual_joint_speed is not None and actual_joint_speed <= SHUTDOWN_JOINT_DEG_S)
+                    ref_settled = (motion.settled and not rotation.braking and
+                                   np.linalg.norm(ref-xyz)<.005 and angular_ref_follow<.8)
+                    shutdown_dwell = shutdown_dwell+dt_sample if stationary and (ref_settled or not controller_ready) else 0.
+                    shutdown_state = ('FEEDBACK_SETTLED' if shutdown_dwell >= SHUTDOWN_DWELL_S-1e-9 else
+                                      'WAIT_FEEDBACK' if ref_settled or not controller_ready else 'BRAKING')
                 # Only log meaningful continuous reference motion; include the
                 # normal soft stop after SPACE release (unlike old logging).
                 continuous_ref = bool(controller_ready and not tick.fault and last_ref is not None
@@ -462,12 +593,17 @@ class DirectEgmWorker:
                     'command_speed_mm_s':float(np.linalg.norm(vel)*1000),
                     'actual_speed_mm_s':actual_speed,'ref_speed_mm_s':ref_speed,
                     **{f'q{i+1}_deg':float(joints[i]) for i in range(6)},
-                    'mci_state':mci,'rapid_state':rapid,
+                    'mci_state':mci,'rapid_state':rapid, 'guard_status': warning,
+                    'sigma_min_ref': sigma_ref, 'shutdown_state': shutdown_state,
+                    'actual_angular_speed_deg_s': actual_angular_speed,
+                    'actual_joint_speed_max_deg_s': actual_joint_speed,
                     'motor_state':int(msg.motorState.state) if msg.HasField('motorState') else -1,
                     **diag,
                     'seq':seq,'dropped_rows':metrics.dropped,
                 })
                 last_actual = xyz.copy()
+                last_actual_rot = fb_rot
+                last_joints = joints.copy()
                 last_ref = ref.copy()
                 last_sample_t = t
                 prev_armed = bool(controller_ready and not needs_release and anchored and not inhibit)
@@ -482,7 +618,8 @@ class DirectEgmWorker:
                     'rotation_status':rot_status,
                     'translation_status': motion.status,
                     'angular_lead_deg':angular_ref_follow,
-                    'tgt_gap_mm': float(np.linalg.norm(raw_target-ref)*1000), 'warnings': [reason],
+                    'tgt_gap_mm': float(np.linalg.norm(raw_target-ref)*1000), 'warnings': [warning, reason] if warning and warning != reason else [reason],
+                    'guard_status': warning,
                     'motors': motor,
                     'mci':mci, 'rapid':rapid,
                     'actual_xyz_mm': (xyz*1000).tolist(),
@@ -490,6 +627,10 @@ class DirectEgmWorker:
                 })
                 self.sys.system_ready = True
                 diag_last_loop_end_s = time.perf_counter()  # EGM_DIAG_DESIRED_V_TIMING_V1
+                if shutdown_state == 'FEEDBACK_SETTLED':
+                    self.shutdown_result = shutdown_state
+                    print('[DIRECT EGM] Shutdown feedback settled (VC, not safety-rated)')
+                    break
         finally:
             metrics.close()
             sock.close()

@@ -1,3 +1,26 @@
+# Đính chính chính sách lead tịnh tiến VC (17/12/2026, sau RT_20261217_122141)
+
+Người dùng ưu tiên bám tay mượt và duyệt thay ngưỡng tổng quãng reference+braking 25 mm bằng bộ điều tiết sai số bám. Gọi e=p_ref−p_actual, E=||e||, u=e/E khi E>10 mm. Với vận tốc yêu cầu v_d của tracker, thành phần đi xa thêm là v_+=max(0,uᵀv_d). Đặt g=clip[(25 mm−E)/(25 mm−10 mm),0,1], rồi v_d mới=v_d−(1−g)v_+u. Khi E≤10 mm không sửa v_d. Giảm vận tốc qua integrator giới hạn A/J cũ, không giật reference, không cấm hướng ngược. Đây là lịch giảm tỷ lệ tuyến tính thiết kế cho VC, ngưỡng có thể hiệu chỉnh, **không phải giới hạn an toàn do ABB chứng nhận**. 25 mm chỉ dùng như kiểm tra sai số reference hiện tại không tăng thêm ngoài ngưỡng, không ràng buộc tổng quãng dừng dự kiến trong nội miền. Các kiểm tra biên workspace và IK/khớp/kỳ dị vẫn dự báo profile braking; angular stop budget 5° giữ nguyên. BT3 dừng khi nhả SPACE/mất tracking không thay đổi. Actual có thể đi thêm vượt 25 mm và cần đo lại; RC vẫn khóa.
+
+Kiểm tra offline giả lập servo bậc 1 (không phải mô hình ABB) với lệnh tay 180 mm/s và tau=0,15 s: lead đỉnh 27,25 mm nếu không điều tiết, 18,50 mm khi điều tiết; loopback worker giả lập cũng PASS đoạn trễ bám, không phát guard `LINEAR FOLLOW ERROR`. Căn cứ thực nghiệm: RT_20261217_122141 có 34 lần guard tổng linear stop lead cũ, lead tại cạnh block mean 16,90 mm, vận tốc ref mean 150,20 mm/s. Không thay đổi thông số V/A/J được thiết kế bằng BT1–BT3.
+
+---
+
+# Bổ sung cuối bài toán 3 – kiểm tra khả thi dừng (VC, 17/12/2026)
+
+Các thông số thiết kế BT3 bên dưới **không đổi**. Thêm điều kiện chấp nhận bước reference, không tối ưu lại A/J từ log. Với trạng thái sau bước thử, dựng profile BT3 từ v,a và ω,α; preview đồng thời theo thời gian của profile dài hơn. Nếu bước thử hoặc profile vi phạm, bỏ bước chưa gửi và thực hiện stop từ state cuối đã chấp nhận. Không reset reference về feedback để né guard. Sau stop có thể retreat theo hướng không làm xấu thêm bất kỳ biên nào; mất tracking, focus hay feedback vẫn cần nhả SPACE để re-arm.
+
+## Căn cứ toán học
+
+- Hộp XYZ: min/max các pose nhiệm vụ P1–P13 trong `tools/velocity_task_config.json`, đơn vị mm: X=[340,567;744,541], Y=[−233,661;286,499], Z=[16,5072;422,629]. Đây là phạm vi khảo sát demo, không phải miền tránh va chạm hoặc giới hạn ABB. Biên swept XYZ của đa thức được tính chính xác: với s=t/T, v(s)=(1−s)²[v₀(1+2s)+a₀Ts], xét s=0,1 và s=−v₀/(2v₀+a₀T) nếu thuộc (0,1), từng tọa độ. Từ hộp swept lấy cận trên norm reference−actual bằng góc xa nhất của hộp.
+- IK cùng nhánh: dùng mô hình DH đã kiểm tra FK ở BT1 (`tools/design_velocity_region.py`, nguồn ROS-Industrial `abb_irb1200_support/urdf/irb1200_5_90_macro.xacro`, revision ghi trong script). Tâm cổ tay p_w=p_TCP−R₆(r_tool+[0,0,d₆]ᵀ). ρ=√(x_w²+y_w²), h=z_w−d₁, L=√(a₃²+d₄²), cosφ=(ρ²+h²−a₂²−L²)/(2a₂L). β=atan2(d₄,a₃), φ=q₃+β. Kỳ dị vai ρ=0; khuỷu sinφ=0; cổ tay sin q₅=0. Chọn dấu shoulder/elbow/wrist và wrap gần joint feedback, không thay nhánh IK để vượt giới hạn; so sánh tốc độ khớp theo bước reference và các đoạn lấy mẫu trong stop với bảng pha 1 của BT1. Ngưỡng VC thử nghiệm: margin khớp/khuỷu/cổ tay 5°, vai 10 mm; cảnh báo ở 2 lần margin. Đây không phải margin ABB chứng nhận.
+- Ngân sách reference+braking từ actual: 25 mm và 5°, ứng viên **VC thử nghiệm** theo yêu cầu không tăng đáng kể so với stop PB cũ (nhóm 100–150 mm/s có một mẫu 23,18 mm, góc thường khoảng 4–5°). Đây là ngưỡng kiểm chứng reference, không suy ra giới hạn dừng actual hay an toàn RC; có thể giảm V/W đạt được. Preview kiểm tra peak norm tốc độ của polynomial phù hợp trần BT1; gần V cùng a dương có thể bị chặn sớm, không tăng A/J cho phép.
+- Tịnh tiến swept box và peak norm profile có kiểm tra giải tích; IK, góc và tốc độ khớp được lấy mẫu 5 điểm theo thời gian stop (không chứng minh liên tục). Không bao hàm collision, torque, trễ servo, khả năng ABB thực hay hệ thống safety-rated. Đối chiếu FK actual/TCP theo chu kỳ 100 ms, sai khác >2 mm hoặc >1° inhibit (ngưỡng VC thử nghiệm). RC vẫn bị khóa.
+
+Kiểm thử: `.venv/Scripts/python.exe -B tests/test_motion_guard_offline.py` và `tests/test_egm_guard_loopback.py` với `PYTHONPATH` thư mục repo. Kết quả PASS mô hình nhánh, extrema, lead, tiến/thoát biên, kỳ dị cổ tay/khuỷu, stop-speed viability, vòng worker loopback giả lập, latch tracking/focus/UDP (gói lỗi không gia hạn watchdog), bước reference không nhảy và ESC. Không sử dụng RobotStudio hay RC trong các test này. Hai log cũ dùng đối chiếu, không thay đổi log gốc.
+
+---
+
 # Cập nhật 17/12/2026 — ứng viên BT3 để test VC ở V–W cực đại
 
 **Phương án hiện hành cho VC:** dùng V=262,21 mm/s và W=23,86°/s của BT1, không dùng vận tốc danh định 100 mm/s và 20°/s để chọn bộ dừng. Ưu tiên quãng đi thêm nhỏ, không tối ưu độ êm; chưa chốt khả năng RC. Phần nội dung cũ bên dưới lưu lịch sử thiết kế.

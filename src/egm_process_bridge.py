@@ -27,7 +27,7 @@ _POSE_FIELDS = (
     'rs_color_frame_no', 'rs_depth_frame_no',
 )
 _I = {key: index for index, key in enumerate(_POSE_FIELDS)}
-_CTRL_N = 4  # teleop_active, axis, parent_gui_heartbeat, version
+_CTRL_N = 5  # active, axis, GUI heartbeat, version, physical SPACE
 _AXIS_TO_N = {'X': 1, 'Y': 2, 'Z': 3}
 _N_TO_AXIS = {v: k for k, v in _AXIS_TO_N.items()}
 _GRIPPER_TO_N = {None: 0, 'Open': 1, 'Close': 2}
@@ -101,10 +101,12 @@ class ProcessPoseReader:
                 or not math.isfinite(values[_I['write_mono_s']])):
             return None, None
         # Reject old poses even if a delayed frame arrived just now.
-        published = values[_I['vision_publish_mono']]
+        published = values[_I['frame_received_mono']]
+        if not math.isfinite(published):
+            published = values[_I['vision_publish_mono']]
         if not math.isfinite(published):
             published = values[_I['write_mono_s']]
-        if (time.perf_counter() - published) > POSE_MAX_AGE_S:
+        if not 0 <= time.perf_counter() - published <= POSE_MAX_AGE_S:
             return None, None
         pose = {
             'position': [values[_I['x_m']], values[_I['y_m']], values[_I['z_m']]],
@@ -125,16 +127,21 @@ class SharedControls:
     def __init__(self, array):
         self._shared = array
 
-    def publish(self, active, axis):
+    def publish(self, active, axis, space_down=None):
+        if space_down is None:
+            space_down = active
         with self._shared.get_lock():
             self._shared[:] = [float(bool(active)), float(_AXIS_TO_N.get(str(axis).upper(), 3)),
-                               time.perf_counter(), self._shared[3] + 1.0]
+                               time.perf_counter(), self._shared[3] + 1.0, float(bool(space_down))]
+
+    def raw_snapshot(self):
+        with self._shared.get_lock():
+            active, axis, tick, version, space_down = self._shared[:]
+        fresh = version > 0 and 0 <= time.perf_counter() - tick <= GUI_MAX_AGE_S
+        return bool(active) and fresh, _N_TO_AXIS.get(int(axis), 'Z'), fresh, bool(space_down)
 
     def snapshot(self):
-        with self._shared.get_lock():
-            active, axis, tick, version = self._shared[:]
-        fresh = version > 0 and (time.perf_counter() - tick) <= GUI_MAX_AGE_S
-        return bool(active) and fresh, _N_TO_AXIS.get(int(axis), 'Z'), fresh
+        return self.raw_snapshot()[:3]
 
 
 class ProcessStatusPublisher:
@@ -146,7 +153,8 @@ class ProcessStatusPublisher:
     def write_status(self, status):
         now = time.perf_counter()
         key = (status.get('linked'), status.get('controller_ready'),
-               status.get('armed'), status.get('controller_reason'), status.get('needs_release'))
+               status.get('armed'), status.get('controller_reason'), status.get('needs_release'),
+               status.get('guard_status'))
         if key == self._last_key and (now - self._last) < STATUS_MIN_INTERVAL_S:
             return
         try:
@@ -156,7 +164,7 @@ class ProcessStatusPublisher:
         self._last, self._last_key = now, key
 
 
-def _child_entry(pose_array, controls_array, stop_event, status_queue, log_prefix):
+def _child_entry(pose_array, controls_array, stop_event, status_queue, log_prefix, endpoint):
     """Import the original worker INSIDE the child; no main.py/camera imports."""
     class ChildSystem:
         def __init__(self):
@@ -164,11 +172,15 @@ def _child_entry(pose_array, controls_array, stop_event, status_queue, log_prefi
             self.shared_egm = ProcessStatusPublisher(status_queue)
             self.controls = SharedControls(controls_array)
             self.log_prefix = log_prefix
+            self.egm_endpoint = endpoint
             self.system_ready = False
 
         @property
         def is_running(self):
             return not stop_event.is_set()
+
+        def control_snapshot(self):
+            return self.controls.raw_snapshot()
 
         @property
         def teleop_active(self):
@@ -209,7 +221,7 @@ class MultiprocessEgmWorker:
             raise RuntimeError('Only multiprocessing spawn is supported')
         child = bridge['ctx'].Process(
             target=_child_entry,
-            args=(bridge['pose'], bridge['ctrl'], bridge['stop'], bridge['status'], self.sys.log_prefix),
+            args=(bridge['pose'], bridge['ctrl'], bridge['stop'], bridge['status'], self.sys.log_prefix, self.sys.egm_endpoint),
             name='IsolatedEgmWorker', daemon=False)
         self._child = child
         child.start()

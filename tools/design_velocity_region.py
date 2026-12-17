@@ -70,13 +70,23 @@ def chain(q,n=6):
     return T
 
 def fk_jac(q):
-    T=np.eye(4); o=[]; z=[]
+    # Same DH transforms as dh()/chain(); batch trigonometry and avoid repeated
+    # np.cross dispatch because the shared model is also used at EGM rate.
+    c,s=np.cos(q+OFFSET),np.sin(q+OFFSET); C,S=np.cos(ALPHA),np.sin(ALPHA)
+    M=np.zeros((6,4,4))
+    M[:,0,0]=c; M[:,0,1]=-s*C; M[:,0,2]=s*S; M[:,0,3]=A*c
+    M[:,1,0]=s; M[:,1,1]=c*C; M[:,1,2]=-c*S; M[:,1,3]=A*s
+    M[:,2,1]=S; M[:,2,2]=C; M[:,2,3]=D; M[:,3,3]=1.
+    T=np.eye(4); o=np.empty((6,3)); z=np.empty((6,3))
     for i in range(6):
-        o.append(T[:3,3].copy()); z.append(T[:3,2].copy())
-        T=T@dh(q[i]+OFFSET[i],D[i],A[i],ALPHA[i])
+        o[i]=T[:3,3]; z[i]=T[:3,2]; T=T@M[i]
     R=T[:3,:3]@TOOL_R
     p=T[:3,3]+T[:3,:3]@(TOOL_OFFSET_MM/1000)
-    J=np.vstack((np.cross(z,p-np.array(o)).T,np.array(z).T))
+    d=p-o; J=np.empty((6,6))
+    J[0]=z[:,1]*d[:,2]-z[:,2]*d[:,1]
+    J[1]=z[:,2]*d[:,0]-z[:,0]*d[:,2]
+    J[2]=z[:,0]*d[:,1]-z[:,1]*d[:,0]
+    J[3:]=z.T
     return p,R,J
 
 def branch_of(q):

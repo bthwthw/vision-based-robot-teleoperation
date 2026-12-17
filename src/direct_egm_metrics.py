@@ -6,7 +6,7 @@ import threading
 import time
 
 FIELDS = [
-    't_mono_s','event','clutch_active','armed','inhibit','reason',
+    't_mono_s','event','clutch_active','armed','inhibit','reason','guard_status',
     'frame_received_mono_s','vision_publish_mono_s','vision_frame_timestamp_ms',
     'perception_ms','vision_age_ms','egm_rx_interval_ms','egm_packet_process_ms',
     'hand_x_m','hand_y_m','hand_z_m',
@@ -14,6 +14,7 @@ FIELDS = [
     'ref_x_m','ref_y_m','ref_z_m','actual_x_m','actual_y_m','actual_z_m',
     'raw_target_error_mm','ref_follow_error_mm','target_ref_gap_mm',
     'command_speed_mm_s','actual_speed_mm_s','ref_speed_mm_s',
+    'sigma_min_ref','actual_angular_speed_deg_s','actual_joint_speed_max_deg_s','shutdown_state',
     'q1_deg','q2_deg','q3_deg','q4_deg','q5_deg','q6_deg',
     'mci_state','rapid_state','motor_state','seq','dropped_rows',
     'vision_mp_timestamp_ms','vision_mp_submit_mono_s','vision_mp_callback_mono_s',

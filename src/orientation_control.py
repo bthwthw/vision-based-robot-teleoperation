@@ -14,18 +14,18 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 from src.motion_profile import PolynomialStop3D
 
-CMD_SPEED = math.radians(20.0)
+CMD_SPEED = math.radians(10.0)         # operator-selected active rotation speed
 MAX_REF_SPEED = math.radians(23.86)     # rad/s
 MAX_REF_ACC = 1.753                     # rad/s^2
 STOP_DECEL = 4.60                        # rad/s^2: normal braking (VC-only)
 MAX_ANG_JERK = 18.302                   # rad/s^3, active angular reference
 STOP_ANG_JERK = 155.15                   # rad/s^3: shorter polynomial braking
 REARM_TOL = math.radians(0.8)           # require near-caught-up feedback before re-arm
-# Saturation applies to target ahead of *actual*, not to total tool rotation.
-# Wider than v1.1 (10/5 deg), but below old 25/12 deg: Tool X once lagged ~20 deg.
+# VC target backstop and soft reference following-error limits. Start above
+# normal tracking (~1.8 deg P95); leave 1 deg before the 5 deg stop guard.
 MAX_TARGET_LEAD = math.radians(16.0)
-LEAD_SOFT = math.radians(8.0)
-MIN_FOLLOW_SCALE = 0.12
+LEAD_SOFT = math.radians(2.0)
+LEAD_LIMIT = math.radians(4.0)
 AXES = {'X': np.array([1., 0., 0.]), 'Y': np.array([0., 1., 0.]), 'Z': np.array([0., 0., 1.])}
 
 
@@ -165,6 +165,10 @@ class ToolRotation:
             self.stop_peak_speed = None
             self.target = self.ref
 
+        # Discard accumulated target demand on reversal, without resetting
+        # reference, omega or alpha. This makes retreat immediately available.
+        if self.prev_cmd and direction != self.prev_cmd:
+            self.target = self.ref
         # Right composition: rotation about the current local TCP tool axis.
         candidate = self.target * R.from_rotvec(AXES[axis] * (direction * CMD_SPEED * dt_s))
         saturated_target = ((candidate * feedback.inv()).magnitude() > MAX_TARGET_LEAD)
@@ -176,14 +180,19 @@ class ToolRotation:
         err_vec = (self.target * self.ref.inv()).as_rotvec()
         err = np.linalg.norm(err_vec)
         if err > 1e-10:
-            v_stop = min(MAX_REF_SPEED, math.sqrt(2. * MAX_REF_ACC * err))
+            v_stop = min(CMD_SPEED, MAX_REF_SPEED, math.sqrt(2. * MAX_REF_ACC * err))
             desired = err_vec / err * v_stop
         else:
             desired = np.zeros(3)
-        actual_lead = (self.ref * feedback.inv()).magnitude()
+        lead_vec = (self.ref * feedback.inv()).as_rotvec()
+        actual_lead = np.linalg.norm(lead_vec)
+        lead_limited = False
         if actual_lead > LEAD_SOFT:
-            fraction = (MAX_TARGET_LEAD - actual_lead) / max(1e-9, MAX_TARGET_LEAD - LEAD_SOFT)
-            desired *= max(MIN_FOLLOW_SCALE, min(1.0, fraction))
+            outward = lead_vec / actual_lead
+            component = max(0., float(desired @ outward))
+            scale = float(np.clip((LEAD_LIMIT-actual_lead)/(LEAD_LIMIT-LEAD_SOFT),0.,1.))
+            desired -= (1.-scale)*component*outward
+            lead_limited = component > 1e-9
         # Bounded acceleration and bounded *change of acceleration* (jerk).
         old_a = self.alpha_world.copy()
         old_omega = self.omega_world.copy()
@@ -199,8 +208,9 @@ class ToolRotation:
         self.alpha_world += da
         self.omega_world += 0.5*(old_a+self.alpha_world)*dt_s
         omega_norm = np.linalg.norm(self.omega_world)
-        if omega_norm > MAX_REF_SPEED:
-            self.omega_world *= MAX_REF_SPEED/omega_norm
+        active_speed = min(CMD_SPEED, MAX_REF_SPEED)
+        if omega_norm > active_speed:
+            self.omega_world *= active_speed/omega_norm
         motion = 0.5*(old_omega+self.omega_world)*dt_s
         if err > 0 and np.dot(motion, err_vec) >= err * err:
             self.ref = self.target
@@ -209,7 +219,7 @@ class ToolRotation:
         else:
             self.ref = R.from_rotvec(motion) * self.ref
         self.prev_cmd = direction
-        if saturated_target:
+        if saturated_target or lead_limited:
             return self.ref, f'TOOL {axis}: ANGULAR LEAD LIMITED'
         return self.ref, f'TOOL {axis} {"+" if direction > 0 else "-"}'
 

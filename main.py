@@ -15,6 +15,9 @@ import multiprocessing as mp
 # call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 
 
 PB = None # r'data\nnew_ket hop.db3' # 
+ROBOT_MODE = "VC"  # VC only until RC commissioning is approved
+EGM_ENDPOINTS = {"VC": ("127.0.0.1", "127.0.0.1", 6510),
+                 "RC": ("192.168.125.5", "192.168.125.1", 6510)}
 BACKEND = "egm"  # Direct EGM only; interface remains unchanged
 ENABLE_RWS = False  # True: live camera and physical DO3 on the IRC5.
 
@@ -67,7 +70,10 @@ def _safe(fn, *args, **kwargs):
         traceback.print_exc()
 
 class TeleopSystem:
-    def __init__(self, playback_file, backend="pybullet", *, enable_rws=False):
+    def __init__(self, playback_file, backend="pybullet", *, enable_rws=False, robot_mode="VC"):
+        if robot_mode != "VC":
+            raise RuntimeError("RC motion disabled: controller and safeguards not commissioned")
+        self.egm_endpoint = EGM_ENDPOINTS[robot_mode]
         from src.shared_state import SharedPoseState, SharedFrameState, SharedEgmState
         from src.egm_process_bridge import MirroredPoseState, SharedControls
         if enable_rws and playback_file:
@@ -98,10 +104,10 @@ class TeleopSystem:
         self._shared_controls = SharedControls(self._split_bridge['ctrl'])
         self._shared_controls.publish(False, self.selected_tool_axis)
 
-    def set_teleop_state(self, active_target):
+    def set_teleop_state(self, active_target, space_down=None):
         # Keep the original window-focus + SPACE behavior.
         self.teleop_active = bool(self.system_ready and active_target)
-        self._shared_controls.publish(self.teleop_active, self.selected_tool_axis)
+        self._shared_controls.publish(self.teleop_active, self.selected_tool_axis, space_down)
 
     def start_all(self):
         from src.worker_perception import PerceptionWorker
@@ -168,7 +174,7 @@ def main():
         )
 
     system = TeleopSystem(playback_file=None if ENABLE_RWS else PB, backend=BACKEND,
-                          enable_rws=ENABLE_RWS)
+                          enable_rws=ENABLE_RWS, robot_mode=ROBOT_MODE)
     system.start_all()
 
     win_name = "Teleoperation Pipeline"
@@ -183,7 +189,8 @@ def main():
 
             hwnd = user32.FindWindowW(None, win_name)
             focused = hwnd != 0 and user32.GetForegroundWindow() == hwnd
-            system.set_teleop_state(active_target=focused and _key_down(VK_SPACE))
+            space_down = _key_down(VK_SPACE)
+            system.set_teleop_state(active_target=focused and space_down, space_down=space_down)
             for vk, axis in TOOL_AXIS_KEYS.items():
                 down = focused and _key_down(vk)
                 if down and not prev_down[vk]:

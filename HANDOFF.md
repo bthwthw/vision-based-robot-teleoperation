@@ -1,3 +1,78 @@
+# Cập nhật 17/12/2026 – chuyển sang chuẩn bị commissioning RC
+
+- VC 132438 xác nhận tránh kỳ dị (7 lần guard, min sigma_ref 0,078004; thoát được, không Motors Off). VC 135450: 1 linear lead guard/45,53 s active, angular lead 0, P95 ref-follow 18,56 mm, ESC FEEDBACK_SETTLED, 0 seq gap/clock fault. P95 xử lý active 5,34 ms vẫn vượt chu kỳ 4 ms. Chốt cấu hình VC, không cần lặp lại kỳ dị chỉ để xác nhận chức năng.
+- RC chưa mở: module RAPID trong repo có telePointer, module RC người dùng gửi lần trước có teleVaccum nhưng chỉ StreamPointer; chưa xác nhận bản mới nhất, cấu hình UCdevice/teleop và stop controller. Đã cập nhật `RobotStudio/test_egm_feedback.py` thành receiver-only có CLI, model/clock check bằng teleVaccum của BT1; `tests/test_rc_feedback_offline.py` PASS synthetic localhost, phát hiện lệch TCP và không truyền EGM. Chỉ chạy stream-only đứng yên, chưa chạy motion. Checklist và lệnh cụ thể: [docs/commissioning_RC.md](docs/commissioning_RC.md). Cần người dùng xác nhận kết quả feedback, module/profile RC và biện pháp an toàn trước khi patch RC motion.
+
+---
+
+# Cập nhật 17/12/2026 – giới hạn thao tác tịnh tiến 150 mm/s
+
+- Phiên 133701: angular soft lead hoạt động, P95 sai số góc khi xoay giảm 4,42° → 2,57°, không còn ANGULAR STOP LEAD. 17 lần LINEAR FOLLOW ERROR làm phanh cả hai kênh (16 lần đang yêu cầu xoay). Trước cạnh chặn, median lead 24,83 mm, ref speed 153,04 mm/s, actual speed 27,12 mm/s. Đã xem 19 thử nghiệm trong EGM_test và about_log.txt: LP10/MSD40 đã chọn, PPG8/SR4 lag ~140 ms khi stress 20 mm/0,5 s, overshoot tối đa 0,58 mm; không đổi EGM tuning lúc này.
+- Người dùng duyệt trần thao tác 150 mm/s, giới hạn mềm thành phần tốc độ hướng làm tăng lead giảm tuyến tính từ 150 mm/s tại 10 mm đến 20 mm/s tại 20 mm, giữ 20 mm/s khi lead cao hơn. Đây là trần thích ứng, không phải lệnh chạy tối thiểu; target đứng yên, phanh và guard vẫn có thể đưa v về 0. Không giảm chiều thoát/tangential. BT1 262,21 mm/s và BT2/3 A/J/stop giữ nguyên. Active cap không phải trần tuyệt đối của profile phanh (liên tục a). Guard cứng 25 mm, angular 2°–4°/5°, SVD và RC lock giữ nguyên.
+- Kiểm thử offline giả lập first-order lag, tốc độ hand 180 mm/s, tau 0,10/0,15/0,20/0,25/0,35/0,45 s: peak lead tương ứng 12,77/15,32/17,23/18,78/21,08/22,82 mm, dưới guard 25 mm. Không phải mô hình servo ABB. Test cap từng mốc, không ép chuyển động lúc target dừng, hướng thoát và synthetic EGM loopback. Chưa xác nhận VC; cần test phối hợp tịnh tiến + xoay như 133701, quan sát số lần LINEAR FOLLOW ERROR và timing.
+
+---
+
+# Cập nhật 17/12/2026 – giảm angular lead mềm
+
+- Phiên 132438: max reference 10°/s, 21 lần ANGULAR STOP LEAD (lead tại cạnh chặn ~4,59°), P95 lead khi có lệnh xoay 4,42° so với 1,78° phiên 124538. P95 xử lý EGM 5,80 ms so với 4,12 ms; chưa chứng minh quan hệ nhân quả. ESC cuối log `FEEDBACK_SETTLED`.
+- Người dùng duyệt giảm tốc mềm xoay. `orientation_control.py`: giữ giới hạn 10°/s, giảm tuyến tính **thành phần vận tốc góc mong muốn làm tăng lead** từ 2° (cao hơn P95 cũ) đến 0 tại 4° (dự trữ 1° trước guard 5°); hướng ngược/tiếp tuyến không giảm. Khi đảo chiều, bỏ target tích lũy nhưng không reset reference/omega/alpha. Giữ A/J, BT3 và guard 5° cho cả profile dừng. Ngưỡng 2°/4° là tuning VC, không phải giới hạn robot.
+- PASS polynomial (feedback trễ/frozen, hai chiều, kiểm tra 5 điểm stop và đảo chiều), synthetic EGM loopback (frozen rotation giảm mềm, không hard block, reverse giữ SPACE), motion guard. Chưa test lại RobotStudio, RC vẫn khóa. Không thay log gốc.
+
+---
+
+# Cập nhật 17/12/2026 – Jacobian–SVD và xác nhận feedback dừng ESC
+
+- Người dùng xác nhận lỗi 50456 phiên 124816. Đã bổ sung guard Jacobian chuẩn hóa L=0,9 m, SVD với ngưỡng chặn VC 0,078/cảnh báo 0,091 từ min 470 mẫu nhiệm vụ 0,09070 và actual trước lỗi 0,06487; hồi kiểm dự báo dừng phát hiện khoảng 0,708 s trước lỗi. Duy trì các guard hình học, cùng nhánh IK, hướng thoát và BT1–3; thêm kiểm tra vận tốc khớp từ Jacobian nghịch. Không dùng ngưỡng này như thông số ABB hoặc an toàn RC.
+- ESC chờ feedback TCP/góc/khớp dưới ngưỡng trong 100 ms liên tiếp, deadline 2 s, ghi trạng thái xác nhận/timeout. PASS 6 test offline liên quan, gồm preview SVD và feedback giả lập trễ. Chưa chạy lại RobotStudio; p95 guard riêng 4,53 ms vượt chu kỳ 4 ms, cần kiểm chứng timing. RC vẫn khóa.
+- Công thức, nguồn Mr Hảo/ABB, lựa chọn ngưỡng, dữ liệu, giới hạn kết luận và test tiếp theo: [docs/bao_ve_ky_di_jacobian_svd.md](docs/bao_ve_ky_di_jacobian_svd.md). Giữ log gốc, không xuất CSV phụ.
+
+---
+
+# Cập nhật 17/12/2026 – kiểm thử VC cuối trước RC, còn 2 blocker
+
+- 124245 (STT1,4): 22 lần SPACE stop moving, actual excursion median 21,53 mm, max 24,24 mm. Hai lần missing/stale hand khi SPACE active đều armed=0, latch chờ release; kết thúc actual speed 0. 124538 (STT2,6): 12 lần SPACE stop moving, median 21,93 mm, max 25,55 mm; angular SPACE moving và gesture thường ~2°, max 2,43°. Không dropped rows/clock fault. 125045 (STT5,6): người dùng xác nhận focus/re-arm OK; CSV chỉ log effective clutch nên không độc lập xác nhận physical focus. Không có ABB buộc dừng trong ba phiên này.
+- **Blocker STT3** 124816: ABB motors off, MCI/RAPID stopped tại t=27,228 s, trước đó rot_cmd=0/HOLD ORIENTATION, không phải ngay khi đang xoay. Pose cuối actual J3=−64,866°, φ=q3+β=19,81°, margin tâm cổ tay đến tầm duỗi 13,43 mm; reference φ=14,50°, margin 7,20 mm, TCP [731,61;117,74;249,76] mm vẫn trong box. Phiên 112839 trước cũng actual margin khoảng 13,38 mm lúc dừng. Guard elbow 5° hiện tương đương chỉ 0,86 mm radial reserve nên bỏ sót vùng ABB từ chối. Cần Event Log ABB xác nhận mã lỗi. Đề xuất thử VC elbow margin riêng 25° (21,36 mm radial reserve, P1–P13 đo được thấp nhất 53,3°); hồi kiểm 124816 trên log reference và polynomial stop, giữ ori tĩnh, margin 25° sẽ phát hiện khoảng 0,742 s trước ABB stop. Đây là đề xuất hiệu chỉnh guard VC từ dữ liệu kiểm tra, không phải giới hạn ABB hoặc bằng chứng RC.
+- **Blocker STT6**: 124538 cuối CSV reference HOLD STOP POSE, ref velocity 0, nhưng actual_speed=82,27 mm/s và ref-follow=4,796 mm; 125045 cuối CSV actual_speed=6,375 mm/s, ref-follow=0,612 mm. Shutdown hiện xét ref settled + pose gap, không xét actual speed/settling dwell; chưa chứng minh actual dừng trước khi đóng EGM sender. Cần bổ sung xác nhận tốc độ actual thấp liên tục và báo timeout rõ, kiểm tra controller stop riêng. Không thay code trong lượt đánh giá; chờ duyệt hiệu chỉnh và Event Log.
+
+---
+
+# Cập nhật 17/12/2026 - giảm lead tịnh tiến mềm, gộp endpoint
+
+- RT_20261217_122141: xoay 10°/s max, không có angular stop lead block; gesture stop median 2,02° (n=4). Linear stop lead 34 lần, tại cạnh block mean lead 16,90 mm, ref speed 150,20 mm/s; 6,628 s ở trạng thái guard. Người dùng duyệt tách lead tracking khỏi dự báo braking trong vùng bình thường.
+- `motion_profile.py`: chỉ giảm thành phần vận tốc mong muốn hướng làm tăng sai số bám khi norm lead >10 mm, hệ số giảm tuyến tính đến 0 tại 25 mm. Hướng ngược/tiếp tuyến không bị scale; vẫn tích phân có giới hạn V/A/J. `worker_direct_egm.py` truyền TCP actual vào tracker. `motion_guard.py` kiểm tra 25 mm trên reference hiện tại, **không cộng quãng braking tịnh tiến vào ngân sách toàn workspace**. Giữ preview swept box, IK/các guard khớp, speed viability, angular budget 5°, stop BT3 và latch lỗi. 10/25 mm là ngưỡng tuning VC, không bảo đảm actual stop 25 mm. RC khóa.
+- Gộp mapping VC/RC và khóa RC vào `main.py`, bỏ file `src/egm_endpoint.py`; kiểm tra loopback trong worker vẫn nguyên, PB/RWS toggle nguyên. Không đổi giới hạn BT1-3 và angular active 10°/s.
+- PASS all relevant offline tests (motion guard, polynomial, IPC, velocity region, synthetic worker loopback). Mô hình bám bậc 1 giả lập với lệnh 180 mm/s, tau 0,15 s: lead đỉnh 27,25 -> 18,50 mm; tau 0,1–0,25 s đều giảm và dưới 25 mm trong kịch bản mô phỏng. Worker loopback với lag 0,15 s cho thấy `TRACKING (LEAD LIMITED)` không block linear follow error trong đoạn test, giữ các test biên/retreat/UDP/ESC. Chưa test lại RobotStudio. Cần đánh giá actual dừng vì không còn ngân sách tổng linear stop lead 25 mm.
+
+---
+
+# Cập nhật 17/12/2026 – giảm tốc xoay thao tác VC
+
+- RT_20261217_121255: người dùng xác nhận dừng biên workspace và điều khiển ngược khi giữ SPACE hoạt động. Max angular reference 23,1827°/s dù CMD_SPEED cũ 20°/s; 12 lần ANGULAR STOP LEAD, tại cạnh block mean lead 3,482° và speed 23,053°/s; 5920 mẫu chờ nhả cử chỉ (toàn phiên, không chỉ angular guard), RTF 1,000x. Giữ log gốc.
+- Theo yêu cầu, CMD_SPEED=10°/s đồng thời chặn integrator xoay chủ động ở min(CMD_SPEED, MAX_REF_SPEED); BT1 MAX_REF_SPEED=23,86°/s và BT2/BT3 A/J giữ nguyên. Stop profile có thể có peak khác 10°/s do liên tục gia tốc; trần thiết kế và ngân sách reference+stop 5° không đổi. Không khẳng định speed actual hoặc stop distance actual đã được kiểm chứng.
+- Sửa recovery guard: sau braking chờ actual bám ref (5 mm và 0,8°), cho phép lệnh tiếp theo qua cùng guard khi vẫn giữ SPACE, không khóa nhả gesture hoặc snap ref. Mất tracking/focus/feedback vẫn require physical release. PASS polynomial (cap 10°/s hai chiều), motion guard, synthetic loopback ép angular lead bằng feedback xoay đóng băng, catch-up rồi đảo chiều không nhả SPACE, watchdog và ESC. Chưa test VC thực sau thay đổi; RC khóa.
+
+---
+
+# Cập nhật 17/12/2026 - hoàn thiện guard commissioning VC
+
+- Đã nối `src/motion_guard.py` vào luồng EGM: preview bước tịnh tiến + xoay và profile dừng trước khi gửi; từ chối bước không khả thi, quay về state cuối đã chấp nhận và braking cả hai kênh. Sau dừng, re-anchor tại reference cuối và cho phép cử chỉ ngược mà không bắt buộc nhả SPACE khi chỉ vướng geometry guard; riêng mất tracking/focus/feedback vẫn latch nhả SPACE vật lý.
+- Miền demo VC lấy hộp TCP P1-P13 từ `tools/velocity_task_config.json`. Guard kiểm tra IK cùng nhánh, giới hạn khớp, kỳ dị vai/khuỷu/cổ tay, vận tốc khớp danh định pha 1, model TCP vs feedback, độ lệch reference+braking và peak speed của stop. Không thay V/W/A/J BT1-3. Cảnh báo trước biên, giữ thông báo block 1 s; `guard_status` trong metrics mới. ESC yêu cầu stop mềm, tối đa chờ 1 s khi còn feedback; nếu mất feedback hoặc hết hạn cần controller stop, không bảo đảm actual đã dừng.
+- Ngưỡng VC tạm: 25 mm/5 deg cho ngân sách reference + braking tính từ actual hiện tại (không phải quãng dừng actual); 5 deg margin khớp và elbow/wrist, 10 mm shoulder radius. Cần kiểm chứng VC. Không phải hệ thống safety-rated; IK và angular sweep 5 mẫu, không chứng minh liên tục hoặc tránh va chạm, không xác nhận khả năng của RC. RC khóa, RAPID không sửa; RWS toggle và PB giữ nguyên.
+- PASS: 200 IK branch kiểm tra FK ngẫu nhiên, 100 profile stop-box, inward/outward, wrist escape, lead, elbow, speed viability, model mismatch; synthetic EGM loopback qua worker thật trên cổng tạm (không dùng 6510), thử workspace, đi ngược khi giữ SPACE, tracking/focus/UDP latch (gói không hợp lệ không gia hạn watchdog), bước reference không nhảy, ESC. IPC split/standalone, polynomial, velocity region PASS. Test PyBullet gripper cũ không khả dụng như trước. Chưa chạy RobotStudio/RC sau khi sửa. Chi phí guard riêng đo khoảng median 1,33 ms, p95 2,23 ms trên PC trước tối ưu nhỏ cuối; không phải đo EGM end-to-end.
+- Phiên RT_20261217_112839 cũ: ở 21,145 s reference còn 0,25 mm tới biên duỗi, actual còn 13,60 mm; 21,158 s MCI/RAPID stopped, motors off. Guard trước đây chỉ kiểm tra J5 và joint limits ở kênh xoay. Event Log ABB chưa có, không khẳng định mã lỗi.
+
+---
+
+# Cập nhật 17/12/2026 - draft commissioning đã hợp nhất vào workspace chính
+
+- Sau 3 phiên RT_20261217_111213/111442/111644 (VC ~1x), giữ nguyên giới hạn BT3. Ca đi thêm 58,06 mm có khoảng 48 mm lead trước dừng và 9,9 mm reference braking; ưu tiên kiểm soát reference lead.
+- Theo yêu cầu người dùng, đã chuyển phần draft đã làm vào repo chính: `main.py`, `src/egm_endpoint.py`, `src/egm_process_bridge.py`, `src/worker_direct_egm.py`, `src/worker_perception.py`, `src/motion_guard.py`, `tests/test_motion_guard_offline.py`. Giữ `PB=None`, `ENABLE_RWS=False`, `ROBOT_MODE="VC"` và khóa RC. Không đổi motion profile/limits hay RAPID.
+- Đã tích hợp: phân biệt SPACE vật lý và focus/heartbeat GUI, chặn frame cũ theo thời điểm nhận, publish pose invalid, watchdog UDP theo feedback hợp lệ, polynomial stop khi mất tracking/jump và yêu cầu nhả SPACE để re-arm. Chưa chạy thử end-to-end với VC sau khi hợp nhất.
+- PASS offline: IPC standalone (sửa import test cũ để dùng factory thực trong main; thêm test freshness/invalid/RC lock), split IPC, stop envelope, polynomial stop. Test gripper PyBullet cũ không chạy do `src.worker_pybullet` không còn tồn tại; ngoài pipeline EGM hiện tại. `motion_guard.py` chỉ là helper offline, chưa có bounds xác nhận và chưa nối runtime. Còn lead/joint/viability, ESC shutdown và RC commissioning; không sử dụng cho RC.
+
+---
+
 # Cập nhật 17/12/2026 — commissioning đang chuẩn bị
 
 - Người dùng duyệt mục 1–6. Giữ RWS toggle, PB, nhận dạng/filter, kiến trúc. Không dùng RAPID main chung của RC; chỉ chuẩn bị routine riêng trong EGM_Teleop.

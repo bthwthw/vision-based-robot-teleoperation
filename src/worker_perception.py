@@ -203,9 +203,11 @@ class PerceptionWorker:
                         self.sys.shared_pose.write(pose_data, t_s)
 
                     else:
+                        self.sys.shared_pose.write(None, t_s)
                         cv2.putText(color_img, "[Perception WARN]: NO TCP DEPTH", (20, 50), 
                                     cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2, cv2.LINE_AA)
                 else:
+                    self.sys.shared_pose.write(None, t_s)
                     cv2.putText(color_img, "[Perception WARN]: NO HAND DETECTED", (20, 50), 
                                 cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2, cv2.LINE_AA)
                     tcp_filter.reset()

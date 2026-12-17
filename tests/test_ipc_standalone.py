@@ -9,8 +9,11 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.egm_process_bridge import (  # noqa: E402
-    create_ipc_bridge, MirroredPoseState, ProcessPoseReader, SharedControls,
+    MirroredPoseState, ProcessPoseReader, SharedControls,
 )
+
+
+from main import _create_ipc_bridge, TeleopSystem
 
 
 class DummyLocalPose:
@@ -35,7 +38,7 @@ def child_check(pose_array, ctrl_array, result_queue, ready_event, go_event):
 
 
 def main():
-    bridge = create_ipc_bridge()
+    bridge = _create_ipc_bridge()
     local = DummyLocalPose()
     mirror = MirroredPoseState(local, bridge['pose'])
     controls = SharedControls(bridge['ctrl'])
@@ -70,7 +73,26 @@ def main():
     # Fail-closed clutch on fresh GUI release; no queue of control events.
     controls.publish(False, 'X')
     assert not controls.snapshot()[0]
-    print('PASS: spawned process, hand pose, SPACE, axis, latest-only, GUI release')
+    # Focus loss is not a physical release; stale heartbeat cannot re-arm.
+    controls.publish(False, 'X', space_down=True)
+    assert controls.raw_snapshot() == (False, 'X', True, True)
+    with bridge['ctrl'].get_lock():
+        bridge['ctrl'][2] = time.perf_counter() - 1.0
+    assert controls.raw_snapshot() == (False, 'X', False, True)
+    # Delayed frames and explicit invalidation must not keep moving targets alive.
+    now = time.perf_counter()
+    mirror.write(dict(hand, frame_received_mono=now-1, vision_publish_mono=now), now)
+    assert ProcessPoseReader(bridge['pose']).read() == (None, None)
+    mirror.write(None, now)
+    assert ProcessPoseReader(bridge['pose']).read() == (None, None)
+    assert TeleopSystem(None, robot_mode='VC').egm_endpoint == ('127.0.0.1', '127.0.0.1', 6510)
+    try:
+        TeleopSystem(None, robot_mode='RC')
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError('RC must remain locked')
+    print('PASS: spawned process, hand pose, physical SPACE, freshness, invalidation, RC lock')
 
 
 if __name__ == '__main__':

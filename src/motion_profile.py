@@ -8,6 +8,13 @@ NOT a dynamic/torque controller and NOT a safety-rated protective stop.
 import math
 import numpy as np
 
+# VC following-error policy; not a certified physical stopping distance.
+LINEAR_CMD_MAX_MPS = .150
+LINEAR_CMD_MIN_MPS = .020  # lower bound of the adaptive cap, not a speed command
+LINEAR_LEAD_SOFT_M = .010
+LINEAR_LEAD_SLOW_M = .020
+LINEAR_LEAD_LIMIT_M = .025
+
 
 def _limit_norm(vec, limit):
     norm = float(np.linalg.norm(vec))
@@ -143,7 +150,7 @@ class OnlineTranslation:
         self.status = 'HARD HOLD (FEEDBACK)'
         return self.position
 
-    def track(self, target, dt):
+    def track(self, target, dt, feedback=None):
         if self.position is None:
             self.reset(target)
         if self.braking:
@@ -157,8 +164,24 @@ class OnlineTranslation:
         dist = float(np.linalg.norm(diff))
         # Online braking-aware desired speed. A low-pass time constant in
         # acceleration space avoids a full acceleration step on target changes.
-        desired_speed = min(self.max_speed, math.sqrt(2*0.70*self.max_acc*dist))
+        active_speed = min(self.max_speed, LINEAR_CMD_MAX_MPS)
+        desired_speed = min(active_speed, math.sqrt(2*0.70*self.max_acc*dist))
         desired_v = (diff/dist*desired_speed) if dist > 1e-9 else np.zeros(3)
+        lead_limited = False
+        if feedback is not None:
+            lead = self.position-np.asarray(feedback,dtype=float)
+            gap = float(np.linalg.norm(lead))
+            if gap > LINEAR_LEAD_SOFT_M:
+                outward = lead/gap
+                component = max(0.,float(desired_v @ outward))
+                fraction = float(np.clip((LINEAR_LEAD_SLOW_M-gap)/(LINEAR_LEAD_SLOW_M-LINEAR_LEAD_SOFT_M),0.,1.))
+                min_cap = min(active_speed, LINEAR_CMD_MIN_MPS)
+                cap = min_cap + (active_speed-min_cap)*fraction
+                # Slow only demand that increases following error; retreat and
+                # tangential motion remain available. A/J integrator is unchanged.
+                reduction = max(0.,component-cap)
+                desired_v -= reduction*outward
+                lead_limited = reduction > 1e-9
         # EGM_DIAG_DESIRED_V_TIMING_V1: record the computed request; NEVER use this for control.
         self.debug_desired_v = np.asarray(desired_v, dtype=float).copy()
         self.debug_target_gap_m = float(dist)
@@ -168,9 +191,9 @@ class OnlineTranslation:
         old_v = self.velocity.copy()
         next_v = self.velocity + 0.5*(old_a+self.acceleration)*dt
         # Small numerical speed overshoots can arise at the bound.
-        self.velocity = _limit_norm(next_v, self.max_speed)
+        self.velocity = _limit_norm(next_v, active_speed)
         self.position += 0.5*(old_v+self.velocity)*dt
-        self.status = 'TRACKING (JERK LIMITED)'
+        self.status = 'TRACKING (LEAD LIMITED)' if lead_limited else 'TRACKING (JERK LIMITED)'
         return self.position
 
     def stop(self, dt):
