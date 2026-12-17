@@ -29,26 +29,58 @@ class PolynomialStop3D:
         self.elapsed = 0.0
         vnorm = float(np.linalg.norm(self.v0))
         anorm = float(np.linalg.norm(self.a0))
-        if vnorm < 1e-7 and anorm < 1e-6:
+        # Exact extrema of the norm envelope, not a sampled or empirical ramp.
+        # ponytail: the norm envelope is conservative for non-collinear v0/a0.
+        if not (self.v0.shape == self.a0.shape == (3,)
+                and np.isfinite(self.v0).all() and np.isfinite(self.a0).all()
+                and all(math.isfinite(x) for x in (min_time,max_time,max_acc,max_jerk))
+                and 0 < min_time <= max_time and max_acc > 0 and max_jerk > 0
+                and anorm <= max_acc):
+            raise ValueError('Invalid initial state or polynomial stop limits')
+        if vnorm == 0.0 and anorm == 0.0:
             self.T = 0.0
             return
-        # Conservative estimate, then check the exact polynomial bounds.
-        T = max(min_time, 1.6 * vnorm / max_acc,
-                math.sqrt(7.0 * vnorm / max_jerk),
-                5.0 * anorm / max_jerk)
-        for _ in range(50):
-            ss = np.linspace(0.0, 1.0, 151)
-            acc = (self.v0[None, :] * ((-6*ss+6*ss**2)/T)[:, None] +
-                   self.a0[None, :] * (1-4*ss+3*ss**2)[:, None])
-            jerk = (self.v0[None, :] * ((-6+12*ss)/(T*T))[:, None] +
-                    self.a0[None, :] * ((-4+6*ss)/T)[:, None])
-            if (np.linalg.norm(acc, axis=1).max() <= max_acc*(1+1e-8) and
-                    np.linalg.norm(jerk, axis=1).max() <= max_jerk*(1+1e-8)):
-                break
-            T *= 1.1
-            if T > max_time:
-                raise ValueError('Cannot create bounded stop profile')
-        self.T = T
+
+        def acceleration_bound(T):
+            r = vnorm / T
+            points = [0., 1./3., 1.]
+            for lo, hi, c, d in ((0., 1./3., 6*r-4*anorm, -6*r+3*anorm),
+                                  (1./3., 1., 6*r+4*anorm, -6*r-3*anorm)):
+                if d:
+                    peak = -c/(2*d)
+                    if lo <= peak <= hi:
+                        points.append(peak)
+            return max(6*r*s*(1-s)+anorm*abs(1-4*s+3*s*s) for s in points)
+
+        jerk_time = (4*anorm + math.sqrt(16*anorm**2 + 24*max_jerk*vnorm))/(2*max_jerk)
+        lo = max(min_time, jerk_time)
+        if lo > max_time or acceleration_bound(max_time) > max_acc:
+            raise ValueError('Cannot create bounded stop profile')
+        if acceleration_bound(lo) <= max_acc:
+            self.T = lo
+        else:
+            hi = max_time
+            for _ in range(45):
+                mid = (lo+hi)/2
+                if acceleration_bound(mid) <= max_acc:
+                    hi = mid
+                else:
+                    lo = mid
+            self.T = hi
+
+    @property
+    def peak_speed(self):
+        """Peak norm over the full cubic velocity profile; diagnostic only."""
+        if self.T == 0.0:
+            return 0.0
+        v, aT = self.v0, self.a0*self.T
+        c = np.stack((v, aT, -3*v-2*aT, 2*v+aT))
+        squared = sum(np.convolve(x,x) for x in c.T)
+        roots = np.polynomial.polynomial.polyroots(
+            np.polynomial.polynomial.polyder(squared))
+        points = [0.,1.] + [float(r.real) for r in roots if abs(r.imag)<1e-8 and 0<r.real<1]
+        return max(float(np.linalg.norm(np.polynomial.polynomial.polyval(s,c))) for s in points)
+
 
     @property
     def done(self):
@@ -90,6 +122,7 @@ class OnlineTranslation:
         self.acceleration = np.zeros(3)
         self.stop_profile = None
         self.stop_origin = None
+        self.stop_peak_speed = None
         self.status = 'INIT'
 
     @property
@@ -106,6 +139,7 @@ class OnlineTranslation:
         self.acceleration[:] = 0
         self.stop_profile = None
         self.stop_origin = None
+        self.stop_peak_speed = None
         self.status = 'HARD HOLD (FEEDBACK)'
         return self.position
 
@@ -115,6 +149,7 @@ class OnlineTranslation:
         if self.braking:
             return self.stop(dt)
         self.stop_profile = None
+        self.stop_peak_speed = None
         if not (0 < dt <= .04):
             return self.position
         target = np.asarray(target, dtype=float)
@@ -145,7 +180,10 @@ class OnlineTranslation:
             self.stop_origin = self.position.copy()
             self.stop_profile = PolynomialStop3D(
                 self.velocity, self.acceleration, self.stop_acc, self.stop_jerk)
+            self.stop_peak_speed = self.stop_profile.peak_speed
         displacement, self.velocity, self.acceleration = self.stop_profile.step(dt)
         self.position = self.stop_origin + displacement
         self.status = 'BRAKING (POLYNOMIAL)' if self.braking else 'HOLD STOP POSE'
+        if self.stop_peak_speed is not None and self.stop_peak_speed > self.max_speed*(1+1e-8):
+            self.status += ' | STOP SPEED LIMIT EXCEEDED (VC)'
         return self.position

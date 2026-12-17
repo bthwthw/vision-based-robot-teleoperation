@@ -9,7 +9,7 @@ import numpy as np
 from src import egm_pb2
 from src.direct_egm_metrics import EgmMetricsLogger
 from src.egm_timebase import EgmTimebase
-from src.orientation_control import ToolRotation, wxyz_to_rotation, rotation_to_wxyz
+from src.orientation_control import ToolRotation, wxyz_to_rotation, rotation_to_wxyz, MAX_REF_SPEED
 from src.motion_profile import OnlineTranslation
 
 BIND_IP = '127.0.0.1'
@@ -17,8 +17,8 @@ PORT = 6510
 MAX_V_MPS = .26221              # VC response test: 150 mm/s ceiling (was 100)
 MAX_A_MPS2 = .84556              # 600 mm/s^2, reference acceleration limit
 MAX_LINEAR_JERK_MPS3 = 8.82731    # reference jerk ceiling
-STOP_MAX_A_MPS2 = 1.20          # normal SPACE stop, VC only
-STOP_MAX_JERK_MPS3 = 40.0       # normal SPACE stop, VC only
+STOP_MAX_A_MPS2 = 3.00          # normal SPACE stop, VC only
+STOP_MAX_JERK_MPS3 = 102.17       # normal SPACE stop, VC only
 MAX_HAND_STEP_M = .060
 HAND_STALE_S = .20
 # Hand-camera -> EGM Cartesian frame, FIXED (RobotStudio VC only).
@@ -317,6 +317,8 @@ class DirectEgmWorker:
                     stop_type = ''
                 out_rot, rot_status = rotation.update(fb_rot, selected_axis, rot_cmd, dt, rot_enabled,
                                                       joint_warning=(near_limits or near_singular))
+                if rotation.stop_peak_speed is not None and rotation.stop_peak_speed > MAX_REF_SPEED*(1+1e-8):
+                    rot_status += ' | STOP SPEED LIMIT EXCEEDED (VC)'
                 prev_rot_cmd = rot_cmd if rot_enabled else 0
                 if not controller_ready:
                     out_rot = rotation.cancel(fb_rot, 'CONTROLLER_NOT_READY')

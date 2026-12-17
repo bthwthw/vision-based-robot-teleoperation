@@ -1,3 +1,12 @@
+# Cập nhật 17/12/2026 — commissioning đang chuẩn bị
+
+- Người dùng duyệt mục 1–6. Giữ RWS toggle, PB, nhận dạng/filter, kiến trúc. Không dùng RAPID main chung của RC; chỉ chuẩn bị routine riêng trong EGM_Teleop.
+- Source Windows đã sửa trực tiếp **mục 6 VC-only**: stop 3,00/102,17 m/s²,m/s³; 4,60/155,15 rad/s²,rad/s³. Polynomial giải T theo bao norm chính xác; test offline 212+ profile và IPC pass. Tại V/W cực đại cùng gia tốc dương, peak vượt trần; trạng thái này không khả thi nếu giữ liên tục a. Chỉ cảnh báo, chưa xử lý viability. Localhost vẫn khóa. Kết quả và nguồn đã cập nhật đầu docs/bai_toan_3_thiet_ke_dung.md. Người dùng có thể test VC với main.py gốc đang chạy; không thay đổi source khác trong lúc test.
+- Draft riêng tại C:/workspace/teleop_commissioning_candidate_20261217: cấu hình mode có khóa RC, physical SPACE/GUI freshness, reject frame age, publish invalid pose, UDP valid feedback watchdog, dừng polynomial khi mất tracking và latch re-arm; smoke test offline pass, chưa test worker EGM end-to-end. Helper motion_guard.py kiểm tra chính xác swept box Cartesian của polynomial, test 100 vector + hướng vào/ra pass; chưa tích hợp trong worker. Chưa làm xong joint/lead/viability và ESC shutdown. Không copy draft đè lên source đang test.
+- RAPID RC người dùng gửi chỉ StreamPointer (telePointer, 16 ms, WaitTime 5, không EGMRunPose) và các routine đo/jog; teleVaccum đã khai báo đúng TCP/mass như trước, inertia vẫn cần xác nhận. Tham chiếu tài liệu EGM 3HAC073319: stream không phải guidance, guidance cần fine point. Không sửa module RC cho đến khi xác nhận UCdevice, profile teleop/default, timeout/controller stop và biện pháp an toàn. Không đổi RAPID main của các anh.
+
+---
+
 ## Trạng thái
 - 2026-12-16 14:49 UTC+7. ABB IRB 1200-5/0.9 teleop đã chạy VC, bài toán 1 có cặp V–W ứng viên trên tập mẫu, bài toán 2 cần chốt miền A–jerk theo yêu cầu thiết kế.
 

@@ -17,9 +17,9 @@ from src.motion_profile import PolynomialStop3D
 CMD_SPEED = math.radians(20.0)
 MAX_REF_SPEED = math.radians(23.86)     # rad/s
 MAX_REF_ACC = 1.753                     # rad/s^2
-STOP_DECEL = 4.0                        # rad/s^2: normal braking (VC-only)
+STOP_DECEL = 4.60                        # rad/s^2: normal braking (VC-only)
 MAX_ANG_JERK = 18.302                   # rad/s^3, active angular reference
-STOP_ANG_JERK = 120.0                   # rad/s^3: shorter polynomial braking
+STOP_ANG_JERK = 155.15                   # rad/s^3: shorter polynomial braking
 REARM_TOL = math.radians(0.8)           # require near-caught-up feedback before re-arm
 # Saturation applies to target ahead of *actual*, not to total tool rotation.
 # Wider than v1.1 (10/5 deg), but below old 25/12 deg: Tool X once lagged ~20 deg.
@@ -36,6 +36,7 @@ class ToolRotation:
         self.omega_world = np.zeros(3)
         self.alpha_world = np.zeros(3)
         self.stop_profile = None
+        self.stop_peak_speed = None
         self.stop_start_ref = None
         self.prev_cmd = 0
         self.axis = 'Z'
@@ -55,6 +56,7 @@ class ToolRotation:
         self.omega_world[:] = 0.
         self.alpha_world[:] = 0.
         self.stop_profile = None
+        self.stop_peak_speed = None
         self.stop_start_ref = None
         self.prev_cmd = 0
         self.braking = False
@@ -71,6 +73,7 @@ class ToolRotation:
         self.stop_start_ref = self.ref
         self.stop_profile = PolynomialStop3D(
             self.omega_world, self.alpha_world, STOP_DECEL, STOP_ANG_JERK)
+        self.stop_peak_speed = self.stop_profile.peak_speed
         self.braking = not self.stop_profile.done
         self.prev_cmd = 0
         self.stop_event = why
@@ -159,6 +162,7 @@ class ToolRotation:
             # from the current reference/velocity, not from feedback.
             self.braking = False
             self.stop_profile = None
+            self.stop_peak_speed = None
             self.target = self.ref
 
         # Right composition: rotation about the current local TCP tool axis.
