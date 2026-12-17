@@ -2,7 +2,7 @@
 
 - Nhắc người dùng **commit sau mỗi nội dung test đã hoàn thành, trước khi sửa nhóm code tiếp theo**; không tự commit. Bắt đầu lượt này từ working tree sạch (commit 57c99c4).
 - Giữ RC_HOLD mặc định, RC 75 mm/s, 3°/s, 8 ms; không đổi thuật toán/guard. Mỗi phiên lưu `_session.json` gồm cấu hình Python và sự kiện ghi DO3 (thời điểm frame/POST/readback, kết quả), cập nhật sự kiện khi thoát bình thường. Đọc lại DO3 không phải đo lực hút thực tế hay latency từ cử chỉ vật lý. Không tạo CSV mới.
-- Matplotlib giữ gộp XYZ/RPY, legend đóng khung trong trục, PNG 300 dpi + PDF. Tracking/error và đáp ứng dừng đủ điều kiện xuất tự động; các hình chuyên đề chọn riêng qua `--report-plots filter dynamics singularity`, có thể chọn một mục; `--stop-plots` cho hình dừng. Không dùng đồ thị cho timing/RMSE/DO3 nếu bảng đủ. Sửa RMSE None khi HOLD. Ưu tiên kiểm tra RC ở 75 mm/s và 3°/s với khoảng hở đã xác nhận trước khi cân nhắc tăng tốc; không cố tình test kỳ dị trên RC.
+- Matplotlib giữ gộp XYZ/RPY, legend đóng khung trong trục, PNG 300 dpi. Tracking/error và đáp ứng dừng đủ điều kiện xuất tự động; các hình chuyên đề chọn riêng qua `--report-plots filter dynamics singularity`, có thể chọn một mục; `--stop-plots` cho hình dừng. Không dùng đồ thị cho timing/RMSE/DO3 nếu bảng đủ. Sửa RMSE None khi HOLD. Ưu tiên kiểm tra RC ở 75 mm/s và 3°/s với khoảng hở đã xác nhận trước khi cân nhắc tăng tốc; không cố tình test kỳ dị trên RC.
 
 # Cập nhật 17/12/2026 - RWS DO3 cho RC
 

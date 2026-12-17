@@ -568,7 +568,6 @@ def _figure_legend(ax, styles, breaks, loc='upper right'):
 
 def _save_figure(fig, path):
     fig.savefig(path.with_suffix('.png'), dpi=300)
-    fig.savefig(path.with_suffix('.pdf'))
 
 
 def plot_session(df, basename, out_dir, *, stop_plots=False, report=None):
@@ -640,7 +639,7 @@ def plot_session(df, basename, out_dir, *, stop_plots=False, report=None):
         _save_figure(fig,plot_out/f'{basename}_errors');plt.close(fig)
         if stop_plots:
             _plot_stop_response(df,report or {},t,groups,regions,pos,qs,pos_err,ori_err,plot_out,basename)
-    print('[EGM EVALUATION] Saved tracking and error PNG/PDF to',plot_out)
+    print('[EGM EVALUATION] Saved tracking and error PNGs to',plot_out)
 
 
 def _plot_stop_response(df, report, t, groups, regions, pos, qs, pos_err, ori_err, out, basename):
