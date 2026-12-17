@@ -30,7 +30,10 @@ AXES = {'X': np.array([1., 0., 0.]), 'Y': np.array([0., 1., 0.]), 'Z': np.array(
 
 
 class ToolRotation:
-    def __init__(self):
+    def __init__(self, cmd_speed=CMD_SPEED, max_ref_speed=MAX_REF_SPEED, preserve_reference=False):
+        self.cmd_speed = cmd_speed
+        self.max_ref_speed = max_ref_speed
+        self.preserve_reference = preserve_reference
         self.target = None
         self.ref = None
         self.omega_world = np.zeros(3)
@@ -126,7 +129,7 @@ class ToolRotation:
             if gap > REARM_TOL:
                 self.require_release = True if direction else self.require_release
                 return self.ref, 'WAIT: ORIENTATION CATCHING UP'
-            self.cancel(feedback, 'RE-ANCHOR')
+            self.cancel(self.ref if self.preserve_reference else feedback, 'RE-ANCHOR')
         self.enabled_last = True
 
         if axis != self.axis:
@@ -170,7 +173,7 @@ class ToolRotation:
         if self.prev_cmd and direction != self.prev_cmd:
             self.target = self.ref
         # Right composition: rotation about the current local TCP tool axis.
-        candidate = self.target * R.from_rotvec(AXES[axis] * (direction * CMD_SPEED * dt_s))
+        candidate = self.target * R.from_rotvec(AXES[axis] * (direction * self.cmd_speed * dt_s))
         saturated_target = ((candidate * feedback.inv()).magnitude() > MAX_TARGET_LEAD)
         # Do not append more angular demand to an already-lagging VC.
         # Crucially, continue the jerk-limited reference integrator rather
@@ -180,7 +183,7 @@ class ToolRotation:
         err_vec = (self.target * self.ref.inv()).as_rotvec()
         err = np.linalg.norm(err_vec)
         if err > 1e-10:
-            v_stop = min(CMD_SPEED, MAX_REF_SPEED, math.sqrt(2. * MAX_REF_ACC * err))
+            v_stop = min(self.cmd_speed, self.max_ref_speed, math.sqrt(2. * MAX_REF_ACC * err))
             desired = err_vec / err * v_stop
         else:
             desired = np.zeros(3)
@@ -208,7 +211,7 @@ class ToolRotation:
         self.alpha_world += da
         self.omega_world += 0.5*(old_a+self.alpha_world)*dt_s
         omega_norm = np.linalg.norm(self.omega_world)
-        active_speed = min(CMD_SPEED, MAX_REF_SPEED)
+        active_speed = min(self.cmd_speed, self.max_ref_speed)
         if omega_norm > active_speed:
             self.omega_world *= active_speed/omega_norm
         motion = 0.5*(old_omega+self.omega_world)*dt_s

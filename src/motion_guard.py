@@ -33,10 +33,11 @@ import math
 from scipy.spatial.transform import Rotation
 from src.motion_profile import PolynomialStop3D, LINEAR_LEAD_LIMIT_M
 from src.orientation_control import STOP_DECEL, STOP_ANG_JERK, MAX_REF_SPEED
-from tools.design_velocity_region import A, D, TOOL_OFFSET_MM, TOOL_R, fk_jac, SPEED_DEG_S
+from tools.design_velocity_region import A, D, TOOL_OFFSET_MM, TOOL_R, fk_jac, SPEED_DEG_S, HOME
 
-WORKSPACE = np.asarray(json.loads((Path(__file__).resolve().parents[1] /
-    'tools/velocity_task_config.json').read_text(encoding='utf-8'))['workspace_xyz_mm']) / 1000
+DEMO_CONFIG = json.loads((Path(__file__).resolve().parents[1] /
+    'tools/velocity_task_config.json').read_text(encoding='utf-8'))
+WORKSPACE = np.asarray(DEMO_CONFIG['workspace_xyz_mm']) / 1000
 JOINT_LIMITS = np.deg2rad([[-170,170],[-100,130],[-200,70],[-270,270],[-130,130],[-360,360]])
 JOINT_MARGIN = math.radians(5)
 SHOULDER_MARGIN = .010  # VC provisional, wrist-centre radius
@@ -52,6 +53,40 @@ WRIST_OFFSET = TOOL_OFFSET_MM/1000 + np.array([0.,0.,D[5]])
 NAMES = ('WORKSPACE', 'LINEAR FOLLOW ERROR', 'ANGULAR STOP LEAD', 'SHOULDER',
          'ELBOW', 'WRIST', 'JOINT LIMIT', 'UNREACHABLE', 'SVD SINGULARITY')
 JOINT_SPEED = np.deg2rad(SPEED_DEG_S[1])
+RC_HOME_P, _rc_home_r, _ = fk_jac(HOME)
+RC_HOME_R = Rotation.from_matrix(_rc_home_r)
+RC_WORKSPACE = WORKSPACE.copy()
+# P95/peak tracking while moving 20 mm/s was about 4.4 mm; extrapolated
+# 75 mm/s lead ~16.5 mm. 25 mm is provisional, NOT a certified error bound.
+RC_REF_WORKSPACE = RC_WORKSPACE + np.array([.025,-.025])
+# BT1 convention: R = R_home @ Rz(yaw) @ Ry(pitch) @ Rx(roll).
+# Symmetric roll/pitch, full principal yaw; joint limits still constrain turns.
+_angles=np.asarray(DEMO_CONFIG['orientation_xyz_deg'],dtype=float)
+if DEMO_CONFIG['orientation_mode']!='home_local_xyz' or not np.allclose(_angles[:,0],-_angles[:,1]) or not np.isclose(_angles[2,1],180.):
+    raise ValueError('RC demo guard requires symmetric home-local roll/pitch and full yaw')
+RC_TILT_LIMIT_RAD = np.deg2rad(_angles[:2,1])
+RC_REF_TILT_LIMIT_RAD = RC_TILT_LIMIT_RAD-math.radians(2)
+
+
+def rc_orientation_within(rotation, *, reference=False, radius=0.):
+    """Contain a geodesic ball in BT1's home-local roll/pitch domain.
+
+    For Rz Ry Rx the third row is [-sin(pitch), cos(pitch)sin(roll),
+    cos(pitch)cos(roll)]. A rotation ball moves this unit vector by at most
+    radius. Roll is two spherical halfspaces; pitch is a latitude band.
+    No Euler-angle branch cut at yaw +/-180.
+    """
+    roll,pitch=RC_REF_TILT_LIMIT_RAD if reference else RC_TILT_LIMIT_RAD
+    gx,gy,gz=(RC_HOME_R.inv()*rotation).as_matrix()[2]
+    if radius>=math.pi/2 or abs(math.asin(float(np.clip(gx,-1.,1.))))+radius>pitch+1e-10:
+        return False
+    return math.sin(roll)*gz-math.cos(roll)*abs(gy)>=math.sin(radius)-1e-10
+
+
+def rc_pose_within(position, rotation, *, reference=False):
+    box=RC_REF_WORKSPACE if reference else RC_WORKSPACE
+    return (bool(np.all(position>=box[:,0]-1e-9) and np.all(position<=box[:,1]+1e-9))
+            and rc_orientation_within(rotation,reference=reference))
 
 
 def branch_joints(position, rotation, actual_q):
@@ -142,7 +177,7 @@ def _speed_ok(profile, ceiling):
     return vmax <= ceiling*(1+1e-8) or profile.peak_speed <= ceiling*(1+1e-8)
 
 
-def check_candidate(motion, rotation, actual, actual_rot, joints, baseline, dt=.004):
+def check_candidate(motion, rotation, actual, actual_rot, joints, baseline, dt=.004, commissioning=False):
     """Preview combined pose, remaining stop and lead. Return rejection reason.
     Exact translation box for newly generated stops, sampled continuous IK and
     orientation sweep: VC research guard, not a continuous collision proof.
@@ -175,8 +210,20 @@ def check_candidate(motion, rotation, actual, actual_rot, joints, baseline, dt=.
     lo = motion.stop_origin if motion.braking else motion.position
     ap = rotation.stop_profile if rotation.braking else PolynomialStop3D(rotation.omega_world,rotation.alpha_world,STOP_DECEL,STOP_ANG_JERK)
     ar = rotation.stop_start_ref if rotation.braking else rotation.ref
-    if not _speed_ok(lp,motion.max_speed) or not _speed_ok(ap,MAX_REF_SPEED):
+    if not _speed_ok(lp,motion.max_speed) or not _speed_ok(ap,rotation.max_ref_speed):
         return 'STOP SPEED'
+    if commissioning:
+        # Full polynomial coordinate extrema and directional angular bound.
+        low,high = stop_box(lo,lp)
+        if np.any(low < RC_REF_WORKSPACE[:,0]-1e-9) or np.any(high > RC_REF_WORKSPACE[:,1]+1e-9):
+            return 'RC COMMISSIONING WORKSPACE'
+        # Enclose the full angular polynomial in a rotation-vector box; Exp
+        # is non-expansive, hence this center/radius contains the SO(3) path.
+        al,ah=stop_box(np.zeros(3),ap)
+        center=(al+ah)*.5
+        radius=float(np.linalg.norm((ah-al)*.5))
+        if not rc_orientation_within(Rotation.from_rotvec(center)*ar,reference=True,radius=radius):
+            return 'RC COMMISSIONING ORIENTATION'
     if not motion.braking:
         low,high = stop_box(lo,lp)
         if max(float(np.max(WORKSPACE[:,0]-low)),float(np.max(high-WORKSPACE[:,1]))) > allowed[0]+1e-8:
@@ -209,6 +256,11 @@ def check_candidate(motion, rotation, actual, actual_rot, joints, baseline, dt=.
     return ''
 
 
-def model_matches(position,rotation,joints):
+def model_discrepancy(position,rotation,joints):
     p,r,_ = fk_jac(np.deg2rad(joints))
-    return np.linalg.norm(p-position)<=.002 and (Rotation.from_matrix(r)*rotation.inv()).magnitude() <= math.radians(1.)
+    return float(np.linalg.norm(p-position)), float((Rotation.from_matrix(r)*rotation.inv()).magnitude())
+
+
+def model_matches(position,rotation,joints):
+    linear,angular = model_discrepancy(position,rotation,joints)
+    return linear<=.002 and angular<=math.radians(1.)

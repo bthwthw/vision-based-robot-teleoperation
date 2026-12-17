@@ -15,11 +15,12 @@ import multiprocessing as mp
 # call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 
 
 PB = None # r'data\nnew_ket hop.db3' # 
-ROBOT_MODE = "VC"  # VC only until RC commissioning is approved
+ROBOT_MODE = "RC_HOLD"  # Confirm full-demo physical clearance before selecting RC
 EGM_ENDPOINTS = {"VC": ("127.0.0.1", "127.0.0.1", 6510),
+                 "RC_HOLD": ("192.168.125.5", "192.168.125.1", 6510),
                  "RC": ("192.168.125.5", "192.168.125.1", 6510)}
 BACKEND = "egm"  # Direct EGM only; interface remains unchanged
-ENABLE_RWS = False  # True: live camera and physical DO3 on the IRC5.
+ENABLE_RWS = True  # RC: physical DO3; RC_HOLD: read-only; VC: disabled.
 
 user32 = None  # set in main() only; child import must be side-effect free
 VK_SPACE = 0x20
@@ -71,8 +72,13 @@ def _safe(fn, *args, **kwargs):
 
 class TeleopSystem:
     def __init__(self, playback_file, backend="pybullet", *, enable_rws=False, robot_mode="VC"):
-        if robot_mode != "VC":
-            raise RuntimeError("RC motion disabled: controller and safeguards not commissioned")
+        if robot_mode not in EGM_ENDPOINTS:
+            raise ValueError("Invalid robot mode")
+        if robot_mode != "VC" and playback_file is not None:
+            raise ValueError("RC commissioning requires live camera")
+        if robot_mode == "VC" and enable_rws:
+            raise ValueError("Physical RWS is not allowed in VC mode")
+        self.robot_mode = robot_mode
         self.egm_endpoint = EGM_ENDPOINTS[robot_mode]
         from src.shared_state import SharedPoseState, SharedFrameState, SharedEgmState
         from src.egm_process_bridge import MirroredPoseState, SharedControls
@@ -117,7 +123,7 @@ class TeleopSystem:
         self.is_running = True
 
         current_time_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-        mode_prefix = "PB" if self.playback_file else "RT"
+        mode_prefix = self.robot_mode if self.robot_mode != 'VC' else ('PB' if self.playback_file else 'RT')
         log_prefix = f"{mode_prefix}_{current_time_str}"
         self.log_prefix = log_prefix
         self.shared_log = DirectVisionLogger(log_prefix, out_dir="logs")
@@ -173,8 +179,8 @@ def main():
             'Source version mismatch: worker_direct_egm expects ToolRotation.alpha_world'
         )
 
-    system = TeleopSystem(playback_file=None if ENABLE_RWS else PB, backend=BACKEND,
-                          enable_rws=ENABLE_RWS, robot_mode=ROBOT_MODE)
+    system = TeleopSystem(playback_file=PB, backend=BACKEND,
+                          enable_rws=ENABLE_RWS and ROBOT_MODE != "VC", robot_mode=ROBOT_MODE)
     system.start_all()
 
     win_name = "Teleoperation Pipeline"
@@ -303,7 +309,8 @@ if __name__ == "__main__":
     print('[TIMER] Windows timeBeginPeriod(1): ' +
           ('EXPERIMENTAL / ENABLED' if use_timer_1ms else 'DISABLED (v1-matched)'),
           flush=True)
-    print(f'[RWS] Physical DO3 {"enabled" if ENABLE_RWS else "disabled"}', flush=True)
+    rws_mode = 'disabled' if not ENABLE_RWS or ROBOT_MODE == 'VC' else 'read-only' if ROBOT_MODE == 'RC_HOLD' else 'enabled (SPACE + new gesture)'
+    print(f'[RWS] Physical DO3 {rws_mode}', flush=True)
     print('[SAFETY] SPACE is an application-level control.', flush=True)
 
     if use_timer_1ms:

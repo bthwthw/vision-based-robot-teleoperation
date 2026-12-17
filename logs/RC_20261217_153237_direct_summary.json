@@ -1,0 +1,227 @@
+{
+  "source": "logs\\RC_20261217_153237_direct_met.csv",
+  "samples": 2579,
+  "active_samples": 1719,
+  "duration_s": 11.016,
+  "active_duration_s": 7.549468800018076,
+  "note": "Perception ms excludes frame wait and sensor exposure; motion correlation is apparent lag, not end-to-end latency.",
+  "all": {
+    "perception_ms": {
+      "n": 2363,
+      "mean": 46.003213627163404,
+      "median": 55.54649999248795,
+      "p95": 60.74459999217652,
+      "max": 68.7587000138592
+    },
+    "vision_age_ms": {
+      "n": 2363,
+      "mean": 30.78264773491663,
+      "median": 28.82289999979548,
+      "p95": 75.4959799902281,
+      "max": 101.38460001326166
+    },
+    "egm_rx_interval_ms": {
+      "n": 2578,
+      "mean": 4.272932699765259,
+      "median": 3.9995499828364696,
+      "p95": 6.771615015168209,
+      "max": 21.86410001013428
+    },
+    "egm_packet_process_ms": {
+      "n": 2579,
+      "mean": 3.108252385242912,
+      "median": 3.0727999983355403,
+      "p95": 5.911409997497683,
+      "max": 21.347400004742667
+    },
+    "target_ref_gap_mm": {
+      "n": 2579,
+      "mean": 10.705362278176233,
+      "median": 6.023404532534967,
+      "p95": 32.51400723442902,
+      "max": 39.6440220539784
+    },
+    "ref_follow_error_mm": {
+      "n": 2579,
+      "mean": 4.932753264807398,
+      "median": 4.522310201846737,
+      "p95": 13.559245355028574,
+      "max": 15.02588338983955
+    },
+    "raw_target_error_mm": {
+      "n": 2579,
+      "mean": 15.32442465519607,
+      "median": 11.41105237540208,
+      "p95": 46.04752465678237,
+      "max": 54.61888002324819
+    },
+    "actual_speed_mm_s": {
+      "n": 2578,
+      "mean": 9.748126452632842,
+      "median": 11.564809436936923,
+      "p95": 19.16473528328936,
+      "max": 26.669295519124766
+    },
+    "ref_speed_mm_s": {
+      "n": 1717,
+      "mean": 17.194161681292787,
+      "median": 19.99280036876421,
+      "p95": 19.99966318342218,
+      "max": 19.99991169761125
+    },
+    "command_speed_mm_s": {
+      "n": 1719,
+      "mean": 17.188078660321388,
+      "median": 19.99278117668008,
+      "p95": 19.9996636778948,
+      "max": 19.99991322007539
+    }
+  },
+  "active": {
+    "perception_ms": {
+      "n": 1719,
+      "mean": 46.801228680069016,
+      "median": 55.59969999012537,
+      "p95": 59.64089999906719,
+      "max": 68.7587000138592
+    },
+    "vision_age_ms": {
+      "n": 1719,
+      "mean": 30.653787723682424,
+      "median": 28.902299993205816,
+      "p95": 74.85292998608202,
+      "max": 100.92159998021089
+    },
+    "egm_rx_interval_ms": {
+      "n": 1719,
+      "mean": 4.39412600349027,
+      "median": 3.9437999948859215,
+      "p95": 7.2648700181161985,
+      "max": 21.86410001013428
+    },
+    "egm_packet_process_ms": {
+      "n": 1719,
+      "mean": 3.8408439798015666,
+      "median": 3.4149000130128115,
+      "p95": 6.503340011113323,
+      "max": 21.347400004742667
+    },
+    "target_ref_gap_mm": {
+      "n": 1719,
+      "mean": 16.061157251551197,
+      "median": 17.9853049453386,
+      "p95": 34.8256443916919,
+      "max": 39.6440220539784
+    },
+    "ref_follow_error_mm": {
+      "n": 1719,
+      "mean": 7.399919695888916,
+      "median": 7.925094021056765,
+      "p95": 14.127717101012543,
+      "max": 15.02588338983955
+    },
+    "raw_target_error_mm": {
+      "n": 1719,
+      "mean": 22.99044937349938,
+      "median": 25.69537008445353,
+      "p95": 48.84509752948356,
+      "max": 54.61888002324819
+    },
+    "actual_speed_mm_s": {
+      "n": 1719,
+      "mean": 14.523681690153328,
+      "median": 17.607136825004588,
+      "p95": 19.32300300327885,
+      "max": 26.669295519124766
+    },
+    "ref_speed_mm_s": {
+      "n": 1717,
+      "mean": 17.194161681292787,
+      "median": 19.99280036876421,
+      "p95": 19.99966318342218,
+      "max": 19.99991169761125
+    },
+    "command_speed_mm_s": {
+      "n": 1719,
+      "mean": 17.188078660321388,
+      "median": 19.99278117668008,
+      "p95": 19.9996636778948,
+      "max": 19.99991322007539
+    }
+  },
+  "rmse_active_mm": {
+    "raw_target_error_mm": 27.31227185759246,
+    "target_ref_gap_mm": 19.437165130609788,
+    "ref_follow_error_mm": 8.500657256528633,
+    "raw_actual_x": 9.948935938998625,
+    "ref_actual_x": 3.6957015760698373,
+    "raw_actual_y": 25.332753973266158,
+    "ref_actual_y": 7.612095201831959,
+    "raw_actual_z": 2.2870163608300538,
+    "ref_actual_z": 0.8117698515309566
+  },
+  "apparent_motion_lag": [],
+  "apparent_motion_lag_status": "DISABLED_UNCALIBRATED",
+  "vc_realtime_factor": {
+    "status": "ESTIMATED_VC_RATE",
+    "longest_segment": {
+      "packets": 2579,
+      "pc_elapsed_s": 11.0156,
+      "controller_elapsed_s": 10.399,
+      "factor": 0.944
+    },
+    "two_second_windows_n": 19,
+    "two_second_windows_median": 0.9366536763399241,
+    "two_second_windows_p05": 0.895281085784781,
+    "two_second_windows_p95": 1.0001459135301523,
+    "segments": [
+      {
+        "packets": 2579,
+        "pc_elapsed_s": 11.0156,
+        "controller_elapsed_s": 10.399,
+        "factor": 0.944
+      }
+    ]
+  },
+  "rotation_stop": {
+    "status": "MEASURED_CONTROLLER_TIME",
+    "window_ms": 500,
+    "settling_window_ms": 1000,
+    "settling_tolerance_deg": 0.2,
+    "events": [],
+    "groups": {},
+    "excluded": [],
+    "note": "Forward excursion projects actual orientation on stop-axis and command direction; net displacement is not stopping distance."
+  },
+  "translation_stop": {
+    "status": "MEASURED_CONTROLLER_TIME",
+    "window_ms": 500,
+    "moving_threshold_mm_s": 20.0,
+    "settling_window_ms": 1000,
+    "settling_tolerance_mm": 0.25,
+    "events": [],
+    "eligible_moving_events": 0,
+    "moving_groups": {},
+    "excluded": [],
+    "note": "High-speed stopping conclusion requires releases at measured pre-stop actual velocity >=20mm/s, ideally 50-100mm/s."
+  },
+  "angular_tracking": {
+    "rmse_deg": 0.007428660287884814,
+    "p95_deg": 0.017261887440615162
+  },
+  "dropped_rows_last": 0,
+  "vision": {
+    "file": "logs\\RC_20261217_153237_direct_vision.csv",
+    "frames": 478,
+    "valid_hand_frames": 338,
+    "valid_fraction": 0.7071129707112971,
+    "frame_interval_ms": {
+      "n": 477,
+      "mean": 53.89937114915508,
+      "median": 65.99998474121094,
+      "p95": 67.00015068054199,
+      "max": 101.99999809265137
+    },
+    "frame_rate_median_hz": 15.151518654451927
+  }
+}

@@ -55,7 +55,7 @@ class PerceptionWorker:
         TCP_INDEX = 0
         sim_gripper = getattr(self.sys, "backend", None) == "pybullet"
         gripper_state = "Open" if sim_gripper else None
-        do3_command = getattr(self.sys, "shared_do3_command", None)
+        do3_command = getattr(self.sys, "shared_do3_command", None) if getattr(self.sys,"robot_mode",None)=="RC" else None
         previous_do3 = None
         
         camera = RealSenseNode(playback_file=self.sys.playback_file)

@@ -22,7 +22,7 @@ FIELDS = [
     'abb_seqno','abb_header_tm_ms','abb_feedback_sec','abb_feedback_usec',
     'abb_planned_sec','abb_planned_usec',
     'abb_planned_x_mm','abb_planned_y_mm','abb_planned_z_mm','abb_utilization_rate',
-    'abb_dt_ms','abb_dt_source','abb_seq_step','egm_clock_fault',
+    'abb_dt_ms','abb_dt_source','abb_seq_step','egm_clock_fault','motion_dt_ms','rc_gap_tolerated','rc_relative_rx_delay_ms',
     'rot_cmd','selected_tool_axis','rotation_status','stop_type','stop_lead_deg','stop_ref_step_deg',
     'angular_ref_follow_error_deg','angular_target_error_deg','angular_ref_speed_deg_s',
     'rot_target_qw','rot_target_qx','rot_target_qy','rot_target_qz',

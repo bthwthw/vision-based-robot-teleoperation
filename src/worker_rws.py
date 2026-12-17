@@ -8,6 +8,7 @@ RWS_PORT = 80
 DO3_SIGNAL = "DSQC1030_0_DO3"
 DO3_PATH = f"/rw/iosystem/signals/EtherNetIP/DSQC1030/{DO3_SIGNAL}"
 COMMAND_MAX_AGE_S = 0.20
+EGM_STATUS_MAX_AGE_S = 0.20
 POLL_S = 0.5
 RETRY_S = 2.0
 EVENT_KEEP = 5
@@ -22,19 +23,26 @@ class RwsWorker:
         self.sys.shared_egm.write_rws({**status, "events": list(events)})
 
     def _command_current(self, value, timestamp):
-        return (self.sys.is_running and self.sys.teleop_active
-                and time.perf_counter() - timestamp <= COMMAND_MAX_AGE_S
+        if not (self.sys.robot_mode=='RC' and self.sys.is_running and self.sys.teleop_active):
+            return False
+        active,_,fresh,space_down=self.sys._shared_controls.raw_snapshot()
+        status=self.sys.shared_egm.read_status()
+        now=time.perf_counter()
+        return (active and fresh and space_down and status.get('linked') and status.get('controller_ready')
+                and status.get('armed') and not status.get('needs_release',True)
+                and 0 <= now-status.get('status_mono_s',-1e9) <= EGM_STATUS_MAX_AGE_S
+                and 0 <= now-timestamp <= COMMAND_MAX_AGE_S
                 and self.sys.shared_do3_command.read() == (value, timestamp))
 
     def _write_do3(self, client, value, timestamp):
         if not self._command_current(value, timestamp):
-            return
+            raise RwsError('DO3 command expired or not armed; repeat gesture when ready')
         mode = client.op_mode().upper()
         ctrl = client.ctrl_state().lower()
-        if mode not in ("MANR", "MANF", "AUTO") or ctrl not in ("motoron", "motoroff"):
+        if mode != "AUTO" or ctrl != "motoron":
             raise RwsError(f"write blocked in {mode}/{ctrl}")
         if not self._command_current(value, timestamp):
-            return
+            raise RwsError('DO3 command expired or not armed; repeat gesture when ready')
         client.set_signal(DO3_PATH, value)
         actual = client.get_signal(DO3_PATH)
         if actual != value:

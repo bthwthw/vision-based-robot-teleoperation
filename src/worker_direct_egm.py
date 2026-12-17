@@ -1,8 +1,11 @@
-"""Virtual-controller-only Cartesian EGM test backend.
-No cuRobo / PyBullet / RWS. Refuses non-loopback peers and bind interfaces.
+"""Cartesian EGM VC and supervised RC commissioning backend.
+No cuRobo / PyBullet / RWS. RC is explicitly selected and endpoint restricted.
 Not a safety-rated real-robot controller.
 """
 import math
+import json
+from collections import deque
+from pathlib import Path
 from copy import deepcopy
 import socket
 import time
@@ -12,10 +15,20 @@ from src.direct_egm_metrics import EgmMetricsLogger
 from src.egm_timebase import EgmTimebase
 from src.orientation_control import ToolRotation, wxyz_to_rotation, rotation_to_wxyz, MAX_REF_SPEED, REARM_TOL
 from src.motion_profile import OnlineTranslation
-from src.motion_guard import check_candidate, pose_warning, model_matches, branch_joints, normalized_sigma_min
+from src.motion_guard import (check_candidate, pose_warning, model_matches, branch_joints,
+                              normalized_sigma_min, rc_pose_within, pose_risk, model_discrepancy)
 
 BIND_IP = '127.0.0.1'
 PORT = 6510
+RC_ENDPOINT = ('192.168.125.5','192.168.125.1',6510)
+RC_SPEED_MPS = .075
+RC_ANGULAR_SPEED = math.radians(3.)
+RC_RX_TIMEOUT_S = .10
+RC_SAMPLE_MS = 8
+# Provisional commissioning limits, not ABB safety-rated thresholds.
+RC_SINGLE_GAP_MIN_SPACING_MS = 32
+RC_SINGLE_GAP_MAX_PER_SECOND = 3
+RC_RELATIVE_RX_DELAY_LIMIT_MS = 100
 MAX_V_MPS = .26221              # BT1 design ceiling; active cap in motion_profile
 MAX_A_MPS2 = .84556              # 600 mm/s^2, reference acceleration limit
 MAX_LINEAR_JERK_MPS3 = 8.82731    # reference jerk ceiling
@@ -50,11 +63,18 @@ class DirectEgmWorker:
         if hasattr(socket, 'SIO_UDP_CONNRESET'):
             sock.ioctl(socket.SIO_UDP_CONNRESET, False)
         bind_ip, peer_ip, port = getattr(self.sys, "egm_endpoint", (BIND_IP, "127.0.0.1", PORT))
-        if (bind_ip, peer_ip) != ("127.0.0.1", "127.0.0.1"):
-            raise RuntimeError("Non-loopback motion disabled pending RC commissioning")
+        mode = getattr(self.sys,'robot_mode','VC')
+        rc = mode in ('RC_HOLD','RC')
+        if (mode not in ('VC','RC_HOLD','RC') or
+                (rc and (bind_ip,peer_ip,port) != RC_ENDPOINT) or
+                (not rc and (bind_ip,peer_ip) != ('127.0.0.1','127.0.0.1'))):
+            sock.close()
+            raise RuntimeError('Invalid EGM mode/endpoint; no motion permitted')
         sock.bind((bind_ip, port))
-        sock.settimeout(.2)
-        print(f'[DIRECT EGM / VIRTUAL ONLY] Listening on {bind_ip}:{port}')
+        sock.settimeout(RC_RX_TIMEOUT_S if rc else .2)
+        print(f'[DIRECT EGM / {mode}] Listening on {bind_ip}:{port}')
+        if rc:
+            print(f'[DIRECT EGM] RC expected SampleRate={RC_SAMPLE_MS} ms')
         last_hand_ts = None
         last_hand_tick = -1e9
         last_hand = None
@@ -64,14 +84,22 @@ class DirectEgmWorker:
         p_hand0 = p_tcp0 = None
         ref = None
         vel = np.zeros(3)
-        motion = OnlineTranslation(MAX_V_MPS, MAX_A_MPS2,
+        motion = OnlineTranslation(RC_SPEED_MPS if rc else MAX_V_MPS, MAX_A_MPS2,
                                    MAX_LINEAR_JERK_MPS3,
                                    STOP_MAX_A_MPS2, STOP_MAX_JERK_MPS3)
         prev_acceleration = None
         prev_angular_acceleration = None
         prev_time = None
         timebase = EgmTimebase()
-        rotation = ToolRotation()
+        rotation = (ToolRotation(RC_ANGULAR_SPEED,RC_ANGULAR_SPEED,preserve_reference=True)
+                    if rc else ToolRotation())
+        rc_initial = None
+        rc_last_sent = None
+        rc_seen_running = False
+        rc_gap_times = deque()
+        rc_elapsed_ms = 0.
+        rc_min_rx_offset_ms = None
+        rc_relative_rx_delay_ms = None
         prev_rot_cmd = 0
         prev_sent_rot = None
         # Controller must be actively running EGM, not merely sending UDP.
@@ -99,6 +127,7 @@ class DirectEgmWorker:
         model_check_t = -1e9
         shutdown_deadline = None
         shutdown_dwell = 0.
+        fault_packet = None
         try:
             while True:
                 closing = not self.sys.is_running
@@ -109,6 +138,8 @@ class DirectEgmWorker:
                         print('[DIRECT EGM] Shutdown timeout: actual stop NOT confirmed; controller stop required')
                         self.shutdown_result = 'TIMEOUT_UNCONFIRMED'
                         break
+                if rc and peer_last is not None and time.perf_counter()-rx_last > RC_RX_TIMEOUT_S:
+                    raise RuntimeError('RC feedback timeout; controller stop required; no automatic restart')
                 if peer_last is not None and time.perf_counter() - rx_last > .5:
                     self.sys.shared_egm.write_status({
                         'linked': False, 'was_linked': had_feedback,
@@ -142,6 +173,8 @@ class DirectEgmWorker:
                     print('[DIRECT EGM] Rejected non-loopback peer', peer)
                     continue
                 t = time.perf_counter()
+                if rc and peer_last is not None and (peer != peer_last or t-rx_last > RC_RX_TIMEOUT_S):
+                    raise RuntimeError('RC peer changed or feedback timeout; controller stop required')
                 diag_track_called = False  # EGM_DIAG_DESIRED_V_TIMING_V1
                 dt_rx_ms = None if last_sample_t is None else (t-last_sample_t)*1000.0
                 msg = egm_pb2.EgmRobot()
@@ -191,13 +224,64 @@ class DirectEgmWorker:
                     print('[DIRECT EGM] Session initialized at actual TCP (mm):', np.round(xyz*1000,2).tolist())
                 header = msg.header if msg.HasField('header') else None
                 host_dt = None if prev_time is None else t-prev_time
+                prior_seq, prior_tm = timebase.prev_seq, timebase.prev_tm
                 tick = timebase.step(header, host_dt)
                 dt = tick.dt_s
+                rc_gap_tolerated = False
                 prev_time = t
                 fb_rot = wxyz_to_rotation(quat)
-                if t-model_check_t >= .1:
+                if rc:
+                    fault_packet = (msg,tick,prior_seq,prior_tm,xyz,quat,joints,fb_rot,t,dt_rx_ms)
+                if rc or t-model_check_t >= .1:
                     model_ok = model_matches(xyz,fb_rot,joints)
                     model_check_t = t
+                if rc:
+                    if not model_ok:
+                        linear,angular = model_discrepancy(xyz,fb_rot,joints)
+                        raise RuntimeError(f'RC MODEL_MISMATCH: FK error {linear*1000:.6f} mm / {math.degrees(angular):.6f} deg; controller stop required')
+                    if tick.fault:
+                        raise RuntimeError(f'RC CLOCK_DISCONTINUITY: {tick.reason}; controller stop required')
+                    # Relative queue-delay growth: no synchronized clock assumption.
+                    rc_elapsed_ms += tick.dt_s*1000
+                    rx_offset = t*1000-rc_elapsed_ms
+                    rc_min_rx_offset_ms = rx_offset if rc_min_rx_offset_ms is None else min(rc_min_rx_offset_ms,rx_offset)
+                    rc_relative_rx_delay_ms = rx_offset-rc_min_rx_offset_ms
+                    if rc_relative_rx_delay_ms > RC_RELATIVE_RX_DELAY_LIMIT_MS:
+                        raise RuntimeError(f'RC RX_DELAY_GROWTH: {rc_relative_rx_delay_ms:.1f} ms; controller stop required')
+                    if tick.seq_step is not None and tick.seq_step != 1:
+                        # Accept only an isolated missing packet whose controller
+                        # timestamp agrees with two nominal RC cycles.
+                        while rc_gap_times and (tick.controller_ms-rc_gap_times[0]) % (1<<32) >= 1000:
+                            rc_gap_times.popleft()
+                        spaced = (not rc_gap_times or
+                                  (tick.controller_ms-rc_gap_times[-1]) % (1<<32) >= RC_SINGLE_GAP_MIN_SPACING_MS)
+                        if not (rc_seen_running and tick.seq_step == 2 and abs(round(dt*1000)-2*RC_SAMPLE_MS)<=1
+                                and spaced and len(rc_gap_times)<RC_SINGLE_GAP_MAX_PER_SECOND):
+                            raise RuntimeError(f'RC SEQUENCE_GAP: step={tick.seq_step}, dt={dt*1000:.3f} ms; multi/repeated/inconsistent gap; controller stop required')
+                        rc_gap_times.append(tick.controller_ms)
+                        rc_gap_tolerated = True
+                        # Do NOT advance the trajectory by the missing cycle.
+                        # Keep the ordinary per-datagram reference step limit.
+                        dt = RC_SAMPLE_MS/1000
+                    if tick.seq_step == 1 and abs(round(dt*1000)-RC_SAMPLE_MS)>1:
+                        raise RuntimeError(f'RC TIMESTAMP_INTERVAL: {dt*1000:.3f} ms, expected {RC_SAMPLE_MS-1}-{RC_SAMPLE_MS+1} ms; controller stop required')
+                    if rc_initial is None:
+                        # Resume from the measured, stationary pose without moving
+                        # to Home or recentering the fixed commissioning workspace.
+                        if not rc_pose_within(xyz,fb_rot,reference=True):
+                            raise RuntimeError('RC start outside reference region; no pose sent')
+                        q_actual = np.deg2rad(joints)
+                        solution = branch_joints(xyz,fb_rot,q_actual)
+                        if (solution[0] is None or
+                            np.max(np.abs(solution[0]-q_actual)) > math.radians(1.) or
+                            np.any(pose_risk(xyz,fb_rot,q_actual,solution) > 1e-8)):
+                            raise RuntimeError('RC start violates geometry/IK guard; no pose sent')
+                        rc_initial = (xyz.copy(),fb_rot)
+                    if not rc_pose_within(xyz,fb_rot):
+                        raise RuntimeError('RC actual outside commissioning region; controller stop required')
+                    if mode == 'RC_HOLD' and (np.linalg.norm(xyz-rc_initial[0]) > .002 or
+                       (fb_rot*rc_initial[1].inv()).magnitude() > math.radians(1.)):
+                        raise RuntimeError('RC HOLD drift; controller stop required')
                 if tick.fault:
                     # Cancel all commands; require SPACE release to re-arm.
                     inhibit, anchored = True, False
@@ -224,6 +308,13 @@ class DirectEgmWorker:
                                     egm_pb2.EgmRapidCtrlExecState.RAPID_UNDEFINED):
                     inactive.append('RAPID STATE UNKNOWN')
                 controller_ready = not inactive
+                if rc:
+                    if (motor != egm_pb2.EgmMotorState.MOTORS_ON or
+                        rapid != egm_pb2.EgmRapidCtrlExecState.RAPID_RUNNING or
+                        mci == egm_pb2.EgmMCIState.MCI_ERROR or
+                        (rc_seen_running and not controller_ready)):
+                        raise RuntimeError('RC controller state not confirmed/running; no automatic restart')
+                    rc_seen_running |= controller_ready
                 controller_reason = ', '.join(inactive) if inactive else 'EGM RUNNING'
                 if controller_reason != last_controller_message:
                     print('[DIRECT EGM] Controller:', controller_reason)
@@ -235,7 +326,7 @@ class DirectEgmWorker:
                     needs_release = True
                     anchored = False
                     inhibit = True
-                    ref = motion.reset(xyz).copy()
+                    ref = motion.reset(ref if rc else xyz).copy()
                     vel[:] = 0
                 controller_ready_last = controller_ready
                 pose, hand_ts = self.sys.shared_pose.read()
@@ -255,6 +346,8 @@ class DirectEgmWorker:
                 if closing:
                     pressed = False
                     space_down = False
+                if mode == 'RC_HOLD':
+                    pressed = False
                 physically_released = gui_fresh and not space_down
                 if not model_ok:
                     needs_release = True
@@ -284,7 +377,7 @@ class DirectEgmWorker:
                 if not controller_ready:
                     inhibit = True
                     anchored = False
-                    ref = motion.reset(xyz).copy()
+                    ref = motion.reset(ref if rc else xyz).copy()
                     vel[:] = 0
                     reason = 'EGM NOT READY: ' + controller_reason
                 elif not pressed:
@@ -345,8 +438,8 @@ class DirectEgmWorker:
                             reason = 'WAIT: robot catching previous stop pose'
                         else:
                             p_hand0 = hp.copy()
-                            p_tcp0 = xyz.copy()
-                            ref = motion.reset(xyz).copy()
+                            p_tcp0 = ref.copy() if rc else xyz.copy()
+                            ref = motion.reset(p_tcp0).copy()
                             vel[:] = 0
                             anchored = True
                             reason = 'ACTIVE: clutch anchored'
@@ -393,7 +486,7 @@ class DirectEgmWorker:
                 out_rot, rot_status = rotation.update(fb_rot, selected_axis, rot_cmd, dt, rot_enabled)
                 if preview and rot_enabled:
                     baseline = (previous_motion.position, previous_rotation.ref)
-                    rejected = check_candidate(motion,rotation,xyz,fb_rot,joints,baseline,dt)
+                    rejected = check_candidate(motion,rotation,xyz,fb_rot,joints,baseline,dt,commissioning=rc)
                     if rejected:
                         # Discard the unsent step. Brake along the last accepted
                         # reference, never jump to actual feedback to satisfy a guard.
@@ -431,11 +524,11 @@ class DirectEgmWorker:
                 if not model_ok:
                     warning = 'TCP / JOINT MODEL MISMATCH'
 
-                if rotation.stop_peak_speed is not None and rotation.stop_peak_speed > MAX_REF_SPEED*(1+1e-8):
+                if rotation.stop_peak_speed is not None and rotation.stop_peak_speed > rotation.max_ref_speed*(1+1e-8):
                     rot_status += ' | STOP SPEED LIMIT EXCEEDED (VC)'
                 prev_rot_cmd = rot_cmd if rot_enabled else 0
                 if not controller_ready:
-                    out_rot = rotation.cancel(fb_rot, 'CONTROLLER_NOT_READY')
+                    out_rot = rotation.cancel(rc_initial[1] if rc else fb_rot, 'CONTROLLER_NOT_READY')
                     rotation.enabled_last = False
                     rot_status = 'BLOCKED: ' + controller_reason
                 elif tick.fault:
@@ -463,14 +556,26 @@ class DirectEgmWorker:
                 # Critically, never send an operator motion command in this state:
                 # hold the *current feedback* pose until controller-ready is true.
                 # This is ordinary EGM protocol traffic, NOT a safety-rated stop.
-                if not controller_ready or tick.fault:
+                if (not controller_ready or tick.fault) and not rc:
                     cart.pos.x, cart.pos.y, cart.pos.z = (xyz*1000).tolist()
                     cart.orient.u0, cart.orient.u1, cart.orient.u2, cart.orient.u3 = quat.tolist()
+                if rc:
+                    if mode == 'RC_HOLD' or not controller_ready:
+                        ref,out_rot = rc_initial
+                        cart.pos.x,cart.pos.y,cart.pos.z = (ref*1000).tolist()
+                        cart.orient.u0,cart.orient.u1,cart.orient.u2,cart.orient.u3 = rotation_to_wxyz(out_rot)
+                    if not rc_pose_within(ref,out_rot,reference=True):
+                        raise RuntimeError('RC reference outside commissioning region; no pose sent')
+                    if rc_last_sent is not None:
+                        if (np.linalg.norm(ref-rc_last_sent[0]) > RC_SPEED_MPS*dt+1e-7 or
+                            (out_rot*rc_last_sent[1].inv()).magnitude() > RC_ANGULAR_SPEED*dt+1e-7):
+                            raise RuntimeError('RC reference step exceeds commissioning speed; controller stop required')
+                    rc_last_sent = (ref.copy(),out_rot)
                 diag_send_start_s = time.perf_counter()  # EGM_DIAG_DESIRED_V_TIMING_V1
                 sock.sendto(reply.SerializeToString(), peer)
                 diag_send_end_s = time.perf_counter()
                 sample_finish = time.perf_counter()
-                dt_sample = dt if not tick.fault and dt>0 else None
+                dt_sample = tick.dt_s if not tick.fault and tick.dt_s>0 else None
                 actual_speed = None if dt_sample is None or last_actual is None else float(np.linalg.norm(xyz-last_actual)/dt_sample*1000)
                 actual_angular_speed = (None if dt_sample is None or last_actual_rot is None else
                                         math.degrees((fb_rot*last_actual_rot.inv()).magnitude()/dt_sample))
@@ -531,7 +636,10 @@ class DirectEgmWorker:
                     'abb_planned_y_mm':planned_pos.y if planned_pos is not None else None,
                     'abb_planned_z_mm':planned_pos.z if planned_pos is not None else None,
                     'abb_utilization_rate':msg.utilizationRate if msg.HasField('utilizationRate') else None,
-                    'abb_dt_ms':dt*1000 if dt>0 and not tick.fault else None,
+                    'abb_dt_ms':tick.dt_s*1000 if tick.dt_s>0 and not tick.fault else None,
+                    'motion_dt_ms':dt*1000 if dt>0 and not tick.fault else None,
+                    'rc_gap_tolerated':int(rc_gap_tolerated),
+                    'rc_relative_rx_delay_ms':rc_relative_rx_delay_ms,
                     'abb_dt_source':tick.source,
                     'abb_seq_step':tick.seq_step,
                     'egm_clock_fault':int(tick.fault),
@@ -629,8 +737,40 @@ class DirectEgmWorker:
                 diag_last_loop_end_s = time.perf_counter()  # EGM_DIAG_DESIRED_V_TIMING_V1
                 if shutdown_state == 'FEEDBACK_SETTLED':
                     self.shutdown_result = shutdown_state
-                    print('[DIRECT EGM] Shutdown feedback settled (VC, not safety-rated)')
+                    print(f'[DIRECT EGM] Shutdown feedback settled ({mode}, not safety-rated)')
                     break
+        except Exception as exc:
+            if rc:
+                # Stop sending before disk I/O; never let a logging failure mask the original fault.
+                sock.close()
+                try:
+                    record = {'session':self.sys.log_prefix,'mode':mode,
+                              'reason':str(exc),'exception_type':type(exc).__name__,
+                              'feedback_age_ms':(time.perf_counter()-rx_last)*1000,
+                              'rc_relative_rx_delay_ms':rc_relative_rx_delay_ms,
+                              'last_reference_mm':None if rc_last_sent is None else (rc_last_sent[0]*1000).tolist()}
+                    if fault_packet is not None:
+                        msg,tick,pseq,ptm,p,q,js,r,received,arrival = fault_packet
+                        linear,angular = model_discrepancy(p,r,js)
+                        record['latest_decoded_packet'] = {
+                            'seqno':tick.seqno,'previous_seqno':pseq,'sequence_step':tick.seq_step,
+                            'timestamp_ms':tick.controller_ms,'previous_timestamp_ms':ptm,
+                            'raw_timestamp_delta_ms':None if ptm is None or tick.controller_ms is None else (tick.controller_ms-ptm) % (1<<32),
+                            'dt_ms':tick.dt_s*1000,'clock_fault':tick.fault,'clock_reason':tick.reason,
+                            'clock_source':tick.source,'host_interarrival_ms':arrival,
+                            'packet_age_at_abort_ms':(time.perf_counter()-received)*1000,
+                            'actual_xyz_mm':(p*1000).tolist(),'actual_quaternion_wxyz':q.tolist(),
+                            'joints_deg':js.tolist(),'fk_position_error_mm':linear*1000,
+                            'fk_orientation_error_deg':math.degrees(angular),
+                            'mci_state':int(msg.mciState.state) if msg.HasField('mciState') else None,
+                            'rapid_state':int(msg.rapidExecState.state) if msg.HasField('rapidExecState') else None,
+                            'motor_state':int(msg.motorState.state) if msg.HasField('motorState') else None}
+                    path=Path(metrics.path).with_name(f'{self.sys.log_prefix}_direct_fault.json')
+                    path.write_text(json.dumps(record,indent=2,ensure_ascii=False),encoding='utf-8')
+                    print('[DIRECT EGM] Fault saved:',path,flush=True)
+                except Exception as log_exc:
+                    print('[DIRECT EGM] Fault log failed:',log_exc,flush=True)
+            raise
         finally:
             metrics.close()
             sock.close()

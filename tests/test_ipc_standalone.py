@@ -86,13 +86,24 @@ def main():
     mirror.write(None, now)
     assert ProcessPoseReader(bridge['pose']).read() == (None, None)
     assert TeleopSystem(None, robot_mode='VC').egm_endpoint == ('127.0.0.1', '127.0.0.1', 6510)
+    for mode in ('RC_HOLD','RC'):
+        system=TeleopSystem(None, robot_mode=mode)
+        assert system.robot_mode==mode and system.egm_endpoint==('192.168.125.5','192.168.125.1',6510)
+        assert TeleopSystem(None, robot_mode=mode, enable_rws=True).shared_do3_command is not None
+        for playback,rws in [('recorded',False),('recorded',True)]:
+            try:
+                TeleopSystem(playback, robot_mode=mode, enable_rws=rws)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('RC must reject playback')
     try:
-        TeleopSystem(None, robot_mode='RC')
-    except RuntimeError:
+        TeleopSystem(None, robot_mode='VC', enable_rws=True)
+    except ValueError:
         pass
     else:
-        raise AssertionError('RC must remain locked')
-    print('PASS: spawned process, hand pose, physical SPACE, freshness, invalidation, RC lock')
+        raise AssertionError('VC must reject physical RWS')
+    print('PASS: spawned process, hand pose, physical SPACE, freshness, invalidation, RC mode restrictions')
 
 
 if __name__ == '__main__':

@@ -158,13 +158,13 @@ class ProcessStatusPublisher:
         if key == self._last_key and (now - self._last) < STATUS_MIN_INTERVAL_S:
             return
         try:
-            self._queue.put_nowait(('status', dict(status)))
+            self._queue.put_nowait(('status', {**status, 'status_mono_s':now}))
         except queue.Full:
             return  # Never block 250-Hz EGM on GUI telemetry.
         self._last, self._last_key = now, key
 
 
-def _child_entry(pose_array, controls_array, stop_event, status_queue, log_prefix, endpoint):
+def _child_entry(pose_array, controls_array, stop_event, status_queue, log_prefix, endpoint, robot_mode='VC'):
     """Import the original worker INSIDE the child; no main.py/camera imports."""
     class ChildSystem:
         def __init__(self):
@@ -173,6 +173,7 @@ def _child_entry(pose_array, controls_array, stop_event, status_queue, log_prefi
             self.controls = SharedControls(controls_array)
             self.log_prefix = log_prefix
             self.egm_endpoint = endpoint
+            self.robot_mode = robot_mode
             self.system_ready = False
 
         @property
@@ -221,7 +222,7 @@ class MultiprocessEgmWorker:
             raise RuntimeError('Only multiprocessing spawn is supported')
         child = bridge['ctx'].Process(
             target=_child_entry,
-            args=(bridge['pose'], bridge['ctrl'], bridge['stop'], bridge['status'], self.sys.log_prefix, self.sys.egm_endpoint),
+            args=(bridge['pose'], bridge['ctrl'], bridge['stop'], bridge['status'], self.sys.log_prefix, self.sys.egm_endpoint, getattr(self.sys,'robot_mode','VC')),
             name='IsolatedEgmWorker', daemon=False)
         self._child = child
         child.start()

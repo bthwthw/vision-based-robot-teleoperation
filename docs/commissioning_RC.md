@@ -1,0 +1,86 @@
+# Commissioning RC – IRB 1200-5/0.9 (17/12/2026)
+
+## Cập nhật 15:32 — RC 8 ms (cần xác minh HOLD lại)
+
+RC 153237: hai gap đơn cách 48 ms; chênh elapsed PC–ABB tăng 616,6 ms, P95 xử lý 5,91 ms. Chuyển riêng RC sang `RC_SAMPLE_MS=8`; sửa `\\SampleRate:=8` trong `EGMActPose` của `DirectPoseReal` trên RC, giữ profile, LP10, MSD40, CommTimeout=2 s. Không thay VC. Python xác nhận 7–9 ms; gap đơn 15–17 ms cho tối đa 3/1 s, cách ≥32 ms, không bù bước (motion dt=8 ms). Thêm kiểm tra tăng trễ tương đối RX (ngưỡng ứng dụng tạm 100 ms; không phải latency tuyệt đối/safety-rated). `main.py` RC_HOLD; chỉ chuyển RC khi HOLD đạt và khoảng hở được xác nhận. Miền actual ±100 mm/15°, reference ±90 mm/13°, không yêu cầu Home nếu pose đứng yên thỏa guard; V=20 mm/s, W=2°/s. Giữ nguyên guard và không cố test sát biên (max lỗi bám phiên 153237 15,03 mm, dự phòng 10 mm chưa được xác nhận). Các mục lịch sử dưới đây có thông số 4 ms hoặc ±20 mm là cấu hình cũ.
+
+## Cập nhật: candidate RC đã được người dùng duyệt và test offline
+
+**RC_HOLD 145604 (ESC):** 3.720 mẫu / 14,994 s, max actual drift 0,00214 mm / 0,000294°, ref drift 0, không mất sequence/clock fault/dropped rows; P95 xử lý 3,415 ms. ESC ghi 24 WAIT_FEEDBACK và 1 FEEDBACK_SETTLED, mẫu cuối actual linear/angular/joint speed = 0. Sau sender đóng, người dùng báo ABB `No data from the UdpUc device` (phản ứng timeout dự kiến). Log chỉ tới lúc sender đóng, chưa xác nhận trạng thái vật lý/controller sau timeout; cần xác nhận RAPID stopped và robot vẫn đứng yên. Lỗi summary RMSE None lặp lại, log gốc còn nguyên. Không thử mất UDP lúc đang di chuyển. Chọn timeout commissioning và kiểm tra hold ở timeout đó trước khi RC motion.
+
+**RC_HOLD 145009:** PASS giữ pose trên RC tại Home, 4.948 mẫu/19,945 s (3 MCI_STOPPED handshake, 4.945 MCI_RUNNING), motor ON/RAPID_RUNNING, reference cố định; actual drift max 0,00344 mm/0,000369°, không mất sequence, clock fault hoặc dropped rows. P95 xử lý 3,277 ms, P95 nhận gói 4,489 ms. Người dùng bấm Stop trên FlexPendant; worker chặn gửi tiếp khi trạng thái controller thay đổi (`RC controller state not confirmed/running; no automatic restart`) đúng cơ chế fail-closed, không phải lỗi bám TCP. PP tại EGMRunPose sau Stop; chọn lại routine khi Manual, không tự khởi chạy từ dòng giữa. CommTimeout=2 s trong lần HOLD theo thử nghiệm; chưa chứng minh nguyên nhân lần đầu không có feedback. Hậu xử lý summary bị lỗi TypeError vì không có mẫu SPACE-active/Angular RMSE=None; CSV gốc vẫn có dữ liệu. Không xác nhận timing khi motion/UDP loss sau guidance active. Giữ nguyên Do Not Restart after Motors Off=Yes. Tiếp theo: xác minh mất liên lạc/stop khi đang HOLD đứng yên, chọn timeout ngắn có căn cứ trước motion commissioning; không giảm hoặc bypass bảo vệ.
+
+Profile thực tế được tạo tên `EGM_Teleop`: Filtering / Yes / No / 0.5 / 5 / 20. Người dùng xác nhận khu vực an toàn và duyệt giới hạn commissioning 20 mm/s, 2°/s, ±20 mm từng trục XYZ và góc xoay tối đa 5° quanh Home. Phải giữ biện pháp bảo vệ độc lập hoạt động đầy đủ; các giới hạn bên dưới chỉ là lớp ứng dụng.
+
+- `main.py`: mặc định VC; có thể chọn `RC_HOLD` (bước kiểm chứng đầu tiên) hoặc `RC` (chỉ sau khi review kết quả HOLD). Endpoint RC duy nhất 192.168.125.5 ← 192.168.125.1:6510. RC yêu cầu PB=None, RWS disabled; không thay toggle VC.
+- `RC_HOLD` cố định pose reference đầu tiên, bỏ qua lệnh SPACE/cử chỉ; yêu cầu initial pose khớp Home trong 2 mm/1° và joint trong 1°; dừng gửi nếu drift actual >2 mm/1°. `RC` dùng cùng kiểm tra initial Home, vùng Home ±20 mm, orientation geodesic 5°; kiểm tra candidate và toàn envelope phanh tịnh tiến, bound bảo thủ cho displacement góc. Trần ref và mỗi bước gửi 20 mm/s, 2°/s; A/J BT2/3 giữ nguyên. Không tự động re-anchor về actual sau clutch, không chọn nhánh IK khác. Mất UDP >100 ms, sai sequence/timestamp, model mismatch, peer thay đổi, controller mất trạng thái running sau khi đã running, vượt region hoặc bước ref: sender kết thúc không tự reconnect. Controller mới là nơi thực hiện dừng khi mất liên lạc; chưa xác minh thực nghiệm hành vi này trên RC.
+- OFFLINE PASS: `test_rc_commissioning_offline.py` (mock UDP localhost, HOLD bất chấp input, RC tốc độ/vùng, không reply khi sequence gap), `test_motion_guard_offline.py`, `test_egm_guard_loopback.py`, `test_polynomial_stop_offline.py`, `test_velocity_region.py`, `test_ipc_standalone.py`, `test_split_ipc_offline.py`, `test_rc_feedback_offline.py`. Không chạy controller thật từ công cụ. Timing EGM thực tế lúc motion chưa được xác nhận; RC có thể ngắt khi gặp trạng thái/sequence không đáp ứng, không coi đây là safety-rated stop.
+
+### RAPID candidate thêm riêng vào module EGM_Teleop, không có main hoặc lệnh Move
+
+```rapid
+PROC DirectPoseReal()
+    VAR egmident egmID;
+    EGMGetId egmID;
+    EGMSetupUC ROB_1, egmID, "EGM_Teleop", "UCdevice"
+        \Pose \CommTimeout:=0.5;
+    EGMActPose egmID
+        \Tool:=teleVaccum
+        \WObj:=wobj0,
+        corrFrame, EGM_FRAME_WOBJ,
+        sensorFrame, EGM_FRAME_WOBJ
+        \x:=linRange \y:=linRange \z:=linRange
+        \rx:=rotRange \ry:=rotRange \rz:=rotRange
+        \LpFilter:=10 \SampleRate:=4 \MaxSpeedDeviation:=40;
+    TPWrite "EGM RC commissioning - supervised";
+    EGMRunPose egmID, EGM_STOP_HOLD
+        \x \y \z \rx \ry \rz
+        \CondTime:=60 \RampInTime:=0.10;
+    EGMReset egmID;
+    TPWrite "EGM RC guidance finished";
+ENDPROC
+```
+
+`CommTimeout` tính bằng giây, chọn 0,5 s là ứng viên giao tiếp giảm từ 60 s VC, không phải thời gian dừng an toàn; kiểm tra RAPID compile trên phiên bản RW thực tế. `CondTime` là thời gian tiêu chí hội tụ phải được thỏa mãn, không phải timeout chạy. Không có ERROR handler RETRY hoặc tự khởi động lại. [ABB 3HAC073319 §5.1.14 và §5.1.9](https://library.e.abb.com/public/259850157a114d5fa9144fa0788c7700/3HAC073319%20AM%20Externally%20Guided%20Motion%20RW6-en.pdf).
+
+### Thử nghiệm tiếp: chỉ RC_HOLD
+
+Sau khi xác nhận RAPID hợp lệ, người phụ trách đảm bảo robot thực tế ở Home đã được tới bằng fine point RAPID (không tự chạy GoHome/GoInit trong guidance), vùng trống, bảo vệ và E-stop hoạt động, không có người trong vùng nguy hiểm. Đóng receiver-only, đặt `ROBOT_MODE="RC_HOLD"`, `PB=None`, `ENABLE_RWS=False`, chạy `main.py`; thực hiện `DirectPoseReal` theo quy trình Auto được phép, không nhấn SPACE. Quan sát TCP/joints/robot vài giây; dùng thao tác stop controller được duyệt khi kết thúc, sau đó đóng Python. Nếu có bất kỳ drift, lỗi, timeout hoặc bất thường thì dừng bằng controller, không thử lại tự động. Gửi tên log RC_HOLD và Event Log, xác nhận stop controller. Chưa chọn `RC` cho đến khi đánh giá HOLD; chỉ kiểm tra hành vi mất UDP khi đang đứng yên, dưới giám sát người vận hành. Không cố ý thử mất gói lúc robot đang di chuyển.
+
+## Trạng thái trước commissioning
+
+VC 132438: 7 lần SVD guard, min reference sigma 0,078004, thoát được, không Motors Off. VC 135450: 1 lần linear lead guard/45,53 s active, không angular lead guard, ESC FEEDBACK_SETTLED. P95 xử lý EGM active 5,34 ms vẫn cao hơn chu kỳ 4 ms. Các kết quả VC chỉ xác nhận logic, không chứng minh khả năng bám động học/động lực học hoặc an toàn trên RC.
+
+`main.py` và `src/worker_direct_egm.py` vẫn khóa RC. Cấu hình dự kiến PC 192.168.125.5, controller 192.168.125.1, UDP 6510; cần xác nhận trên mạng thực. `PB=None`, RWS toggle giữ nguyên; chưa điều khiển vacuum trong commissioning đầu tiên. Trần demo VC 150 mm/s, 10°/s không phải trần commissioning RC. Workspace phần mềm, SVD/SPACE/ESC không phải chức năng an toàn của controller.
+
+## Giai đoạn 0 – kiểm tra chỉ nhận feedback (không chạy EGMRunPose)
+
+1. Xác nhận người phụ trách khu vực robot cho phép kiểm tra, hệ thống dừng an toàn và vùng làm việc đã được xác nhận; không có người trong vùng hoạt động khi điều khiển từ bên ngoài. Không thay đổi safety configuration, không bỏ qua interlock, không sử dụng SPACE/ESC làm dừng an toàn.
+2. File `RobotStudio/EGM_Teleop.mod` và `RobotStudio/robot_config.py` lưu tool cũ telePointer. Trên RC, kiểm tra tooldata teleVaccum: TCP [18,2853; 2,10624; 330] mm, quaternion [1,0,0,0], wobj0. Kiểm tra Load Identify/mô-men quán tính với người phụ trách (dữ liệu cũ chưa xác minh đầy đủ). Không ghi đè module đang dùng hoặc RAPID main của các anh.
+3. Với module RC thực tế, nếu chỉ có `StreamPointer`, thêm riêng routine **stream-only** tương đương (đổi tên và tool sang teleVaccum) sau khi người vận hành xem lại. Không gọi GoHome tự động, không dùng EGMRunPose. ABB phân biệt Position Stream và Position Guidance: [3HAC073319-001](https://library.e.abb.com/public/216538c14b5b45e0885234256451c9d0/3HAC073319%20AM%20Externally%20Guided%20Motion%20RW6-en.pdf), mục 2.2. Dùng cấu hình stream hiện có, SampleRate 16 ms; nếu khác, truyền `--expected-ms` đúng cấu hình.
+4. Đóng main.py và các UDP listener khác, xác nhận PC/controller IP, khởi chạy terminal ở thư mục gốc repo (chỉ nhận, không gửi packet):
+
+```powershell
+.venv/Scripts/python.exe -m RobotStudio.test_egm_feedback --bind 192.168.125.5 --peer 192.168.125.1 --samples 200 --expected-ms 16 --timeout 30
+```
+
+5. Người vận hành chạy routine stream-only đã kiểm tra ở RC khi robot đứng yên. Gửi lại kết quả terminal và ảnh/giá trị joints + TCP trên FlexPendant (teleVaccum, wobj0). Script kiểm tra FK mô hình teleVaccum sai khác ≤2 mm/1°, toàn bộ 200 mẫu có sequence liên tiếp, median chu kỳ đúng yêu cầu và từng chu kỳ trong ±1 ms (header timestamp số nguyên ms; in histogram). Đây là tiêu chí nhất quán mô hình sơ bộ, không cấp phép chuyển động. Nếu FAIL: kiểm tra frame, tool, joint calibration, IP hoặc timing trước khi làm tiếp. Test synthetic localhost kiểm tra cơ chế decode/mismatch và không truyền packet. Kết quả RC lần đầu: joints [1,0117;5,51049;24,73744;1,56772;58,83594;-0,8223], TCP [441,8692;19,5522;242,04401] mm, max chênh FK hiển thị 0,0000 mm/0,0000°, median 16 ms, không mất sequence. FAIL ở điều kiện cũ yêu cầu mọi interval chính xác 16 ms; cần histogram thực tế trước khi kết luận timing.
+
+## Gate trước khi chạy Pose Guidance
+
+- Người dùng cung cấp cấu hình RC hiện có: `default Filtering No No 0.5 5 20`, `egm_rnd Raw Yes No 0.1 5 20`; chưa có profile `teleop`; `UCdevice` UDPUC 192.168.125.5:6510, đúng kết quả stream. Không sửa profile của các anh. Đề xuất tạo profile riêng teleop dựa trên default: Filtering, Do Not Restart after Motors Off=Yes, Return to Program Position when Stopped=No, Default Ramp Time=0.5 s, PPG=5 (khởi đầu RC, ứng viên VC=8), Default LP=20 Hz (RAPID guidance dự kiến chỉ định riêng LP10). Cần xác nhận tên cột/giá trị và đánh giá dừng trên controller trước guidance; không coi các tham số này là safety-rated. ABB EGM 3HAC073319-001 Rev L §4.1.3–4.1.8. Auto có thể phù hợp cho thao tác từ bên ngoài vùng robot, nhưng chỉ sau khi người có trách nhiệm xác nhận bảo vệ độc lập, interlock, E-stop và không có người trong vùng nguy hiểm; không bypass enabling device/interlock. ABB IRC5 3HAC047136-001 §1.4.2, §1.5. RC lock giữ nguyên cho đến khi xác nhận các điều kiện motion commissioning.
+
+- RC Position Stream teleVaccum, lần 2 ngày 17/12/2026: PASS model/timing; joints [1,01186;5,51086;24,73978;1,56758;58,83537;-0,82208], TCP [441,84766;19,5522;242,02473] mm, quaternion WXYZ [0,0079558;-0,009017;0,9998584;0,0117744]. Max chênh FK hiển thị 0,0000 mm/0,0000°, 199 khoảng thời gian gồm 173 × 16 ms và 26 × 17 ms, không mất sequence; median 16 ms. Xác nhận kết nối/model tại Home, không phải xác nhận motion.
+- RC Position Stream teleVaccum 4 ms, 800 mẫu: PASS model/timing. Joint [1,01186;5,51104;24,7407;1,56758;58,83514;-0,82208] deg; TCP [441,83908;19,55203;242,01683] mm; WXYZ [0,0079482;-0,0090169;0,9998584;0,0117743]. FK max 0,0001 mm/0,0000°, histogram 3:12; 4:750; 5:37, không mất sequence, median 4 ms. Kết nối và nhận feedback 4 ms tại Home đạt; chưa đo timing khi chạy motion worker đầy đủ trên RC. Không cần lặp lại bài test stream. Còn gate profile teleop/UCdevice, stop và an toàn độc lập.
+
+- Cần xác nhận lại module RC đang nạp (mới nhất, không chỉ stream), RobotWare/options, profile `teleop` và UCdevice (Motion + Communication), tool/load, task/PP và trình tự fine point, stop/reset/communication timeout. Không sao chép nguyên routine VC có CommTimeout 60 s sang RC; phải xác minh hành vi mất UDP/stopping của controller với người phụ trách.
+- Cần xác nhận giới hạn vật lý an toàn tại ô robot (kể cả swept body/tool, khoảng cách bàn/vật cản, dừng trên controller, phương thức vận hành được duyệt), kèm giới hạn tốc độ/không gian commissioning độc lập với Python. ABB *Product manual IRC5*, 3HAC047136, chương Safety: [tài liệu](https://library.e.abb.com/public/531d8ac9d3624b6a84c3250ac48bfbcf/3HAC047136%20PM%20IRC5-en.pdf).
+- Chỉ sau khi các gate được xác nhận mới chuẩn bị routine guidance RC riêng (không thay main chung), profile giới hạn commissioning tốc độ thấp và sửa unlock RC tương ứng. Kiểm tra hold pose trước, thử từng bậc tự do trong vùng nhỏ ở xa kỳ dị/va chạm, stop/feedback loss theo quy trình được duyệt; không cố tình tiến tới kỳ dị trên RC. Không tự chạy RAPID, bật Motors On hoặc gửi chuyển động từ phiên ChatGPT này.
+
+## Dữ liệu còn thiếu
+
+1. IP đã xác nhận và kết quả feedback teleVaccum từ RC (lệnh trên).
+2. Module `EGM_Teleop.mod` thực tế hiện tại và cấu hình `teleop`/UCdevice, thông tin stop khi mất kết nối.
+3. Xác nhận của người phụ trách về vùng bảo vệ, giới hạn commissioning và dừng controller (kể cả tool/load).
+
+Chưa mở RC. Khi có dữ liệu, xác định phạm vi patch tiếp và kiểm thử offline trước khi chuyển sang bước motion commissioning.
