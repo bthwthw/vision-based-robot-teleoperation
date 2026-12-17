@@ -10,6 +10,8 @@ from datetime import datetime
 import traceback
 import sys
 import multiprocessing as mp
+import json
+from pathlib import Path
 
 
 # call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 
@@ -70,6 +72,32 @@ def _safe(fn, *args, **kwargs):
         print(f"[System] {fn.__name__} failed:")
         traceback.print_exc()
 
+
+def _session_config(system):
+    # Snapshot Python limits before starting the workers, not ABB safety settings.
+    from src import worker_direct_egm as e, motion_profile as m, orientation_control as o, motion_guard as g
+    rc = system.robot_mode != 'VC'
+    return {
+        'robot_mode': system.robot_mode, 'playback': str(system.playback_file) if system.playback_file else None,
+        'endpoint': system.egm_endpoint, 'rws_enabled': system.shared_do3_command is not None,
+        'expected_sample_ms': e.RC_SAMPLE_MS if rc else 4,
+        'linear': {'motion_speed_ceiling_mps': e.RC_SPEED_MPS if rc else e.MAX_V_MPS,
+                   'active_speed_cap_mps': min(e.RC_SPEED_MPS if rc else e.MAX_V_MPS, m.LINEAR_CMD_MAX_MPS),
+                   'accel_mps2': e.MAX_A_MPS2, 'jerk_mps3': e.MAX_LINEAR_JERK_MPS3,
+                   'stop_accel_mps2': e.STOP_MAX_A_MPS2, 'stop_jerk_mps3': e.STOP_MAX_JERK_MPS3},
+        'angular': {'cmd_rad_s': e.RC_ANGULAR_SPEED if rc else o.CMD_SPEED,
+                    'ref_cap_rad_s': e.RC_ANGULAR_SPEED if rc else o.MAX_REF_SPEED,
+                    'accel_rad_s2': o.MAX_REF_ACC, 'jerk_rad_s3': o.MAX_ANG_JERK,
+                    'stop_accel_rad_s2': o.STOP_DECEL, 'stop_jerk_rad_s3': o.STOP_ANG_JERK},
+        'workspace_m': (g.RC_WORKSPACE if rc else g.WORKSPACE).tolist(),
+        'reference_workspace_m': (g.RC_REF_WORKSPACE if rc else g.WORKSPACE).tolist(),
+        'demo_orientation_xyz_deg': g.DEMO_CONFIG['orientation_xyz_deg'],
+        'rc_reference_roll_pitch_rad': g.RC_REF_TILT_LIMIT_RAD.tolist() if rc else None,
+        'sigma_warn': g.SIGMA_WARN, 'sigma_stop': g.SIGMA_STOP,
+        'note': 'Python configuration only; verify RAPID SampleRate and physical clearance separately. RC_HOLD holds pose.',
+        'rws_command_events': [],
+    }
+
 class TeleopSystem:
     def __init__(self, playback_file, backend="pybullet", *, enable_rws=False, robot_mode="VC"):
         if robot_mode not in EGM_ENDPOINTS:
@@ -126,6 +154,10 @@ class TeleopSystem:
         mode_prefix = self.robot_mode if self.robot_mode != 'VC' else ('PB' if self.playback_file else 'RT')
         log_prefix = f"{mode_prefix}_{current_time_str}"
         self.log_prefix = log_prefix
+        self.session_path = Path('logs') / f'{log_prefix}_session.json'
+        self.session_config = _session_config(self)
+        self.session_path.parent.mkdir(parents=True, exist_ok=True)
+        self.session_path.write_text(json.dumps(self.session_config, indent=2), encoding='utf-8')
         self.shared_log = DirectVisionLogger(log_prefix, out_dir="logs")
         self.logger_vision_path = self.shared_log.path
         # Keep the working perception pipeline (camera, gesture UI and 3D filter).
@@ -153,6 +185,10 @@ class TeleopSystem:
             t.join()
         print("[System] All threads stopped.")
 
+        if self.rws_worker is not None:
+            self.session_config['rws_command_events'] = self.rws_worker.command_events
+            _safe(self.session_path.write_text, json.dumps(self.session_config, indent=2), encoding='utf-8')
+
         if self.shared_log is not None:
             self.shared_log.close()
 
@@ -161,7 +197,7 @@ class TeleopSystem:
         if path:
             from tools.analyze_direct_egm_metrics import analyze_session
             _safe(analyze_session, path, self.logger_vision_path,
-                  out_dir="figs/direct_egm", make_plots=True)
+                  out_dir="figs/direct_egm", make_plots=True, stop_plots=True)
         else:
             print("[EGM METRICS] No metrics path found.")
 

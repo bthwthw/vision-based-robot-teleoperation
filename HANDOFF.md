@@ -1,3 +1,9 @@
+# Chuẩn bị thực nghiệm báo cáo - 17/12/2026
+
+- Nhắc người dùng **commit sau mỗi nội dung test đã hoàn thành, trước khi sửa nhóm code tiếp theo**; không tự commit. Bắt đầu lượt này từ working tree sạch (commit 57c99c4).
+- Giữ RC_HOLD mặc định, RC 75 mm/s, 3°/s, 8 ms; không đổi thuật toán/guard. Mỗi phiên lưu `_session.json` gồm cấu hình Python và sự kiện ghi DO3 (thời điểm frame/POST/readback, kết quả), cập nhật sự kiện khi thoát bình thường. Đọc lại DO3 không phải đo lực hút thực tế hay latency từ cử chỉ vật lý. Không tạo CSV mới.
+- Matplotlib giữ gộp XYZ/RPY, legend đóng khung trong trục, PNG 300 dpi + PDF. Tracking/error và đáp ứng dừng đủ điều kiện xuất tự động; các hình chuyên đề chọn riêng qua `--report-plots filter dynamics singularity`, có thể chọn một mục; `--stop-plots` cho hình dừng. Không dùng đồ thị cho timing/RMSE/DO3 nếu bảng đủ. Sửa RMSE None khi HOLD. Ưu tiên kiểm tra RC ở 75 mm/s và 3°/s với khoảng hở đã xác nhận trước khi cân nhắc tăng tốc; không cố tình test kỳ dị trên RC.
+
 # Cập nhật 17/12/2026 - RWS DO3 cho RC
 
 - Người dùng xác nhận DO3 đã cấu hình Access Level All và thử tay 1=hút, 0=nhả trên RC. `main.py`: ENABLE_RWS=True; RC_HOLD chỉ đọc, RC ghi có điều kiện, VC không kết nối RWS vật lý. Giữ host 192.168.125.1:80 và tên/path DSQC1030_0_DO3 hiện có. Closed_Fist=1, Open_Palm=0; chỉ xử lý cử chỉ mới đã debounce khi SPACE, EGM armed và trạng thái/command còn tươi, AUTO + motoron; đọc lại DO3 sau ghi. Không tự ghi lúc start/reconnect/ESC, không tự nhả khi mất kết nối (tránh làm rơi vật). RWS không phải chức năng safety-rated. PASS `tests/test_rws_offline.py`, `tests/test_ipc_standalone.py`, `tests/test_split_ipc_offline.py`; chưa thử RWS tích hợp với RC thật. Giữ RC_HOLD mặc định, kiểm tra đọc DO3 trước khi chuyển RC; thử hút/nhả tại vị trí đủ khoảng hở, không mang vật, không chủ động di chuyển tay máy. Không đổi RAPID, V/W, workspace hay watchdog.

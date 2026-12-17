@@ -381,12 +381,12 @@ def _formatted_group_stat(group, field, unit):
 # Plotting is independent of the legacy TXT/JSON statistics below.
 _PLOT_SIGNALS = (
     ('target', 'Target', '#555555', '--', 1.15),
-    ('ref', 'Reference', '#2166ac', '-', 1.35),
-    ('actual', 'Actual', '#d95f02', '-', 1.25),
+    ('ref', 'Reference', '#0072BD', '-', 1.1),
+    ('actual', 'Actual', '#D95319', '-', 1.05),
 )
 _ERROR_SIGNALS = (
-    ('target_actual', 'Target − Actual', '#d95f02', '-', 1.25),
-    ('ref_actual', 'Reference − Actual', '#2166ac', '-', 1.35),
+    ('target_actual', 'Target - Actual', '#D95319', '-', 1.05),
+    ('ref_actual', 'Reference - Actual', '#0072BD', '-', 1.1),
     ('target_ref', 'Target − Reference', '#777777', '--', 1.05),
 )
 
@@ -542,16 +542,18 @@ def _decorate_axis(ax, regions, breaks, ylabel, *, error=False):
     ax.set_ylabel(ylabel)
     ax.grid(True,alpha=.22,lw=.6)
     ax.set_axisbelow(True)
-    ax.spines[['top','right']].set_visible(False)
+    for spine in ax.spines.values():
+        spine.set_linewidth(.65)
+        spine.set_color('#333333')
     ax.yaxis.set_major_locator(MaxNLocator(nbins=4))
     fmt=ScalarFormatter(useOffset=False)
     fmt.set_scientific(False)
     ax.yaxis.set_major_formatter(fmt)
-    ax.tick_params(labelsize=11)
+    ax.tick_params(labelsize=9, direction='in', top=True, right=True, width=.65)
     if error: ax.set_ylim(bottom=0)
 
 
-def _figure_legend(fig, styles, breaks):
+def _figure_legend(ax, styles, breaks, loc='upper right'):
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
     handles=[Line2D([0],[0],color=c,ls=ls,lw=lw+0.3,label=label)
@@ -559,9 +561,14 @@ def _figure_legend(fig, styles, breaks):
     handles.append(Patch(facecolor='#9299a2',alpha=.17,label='SPACE released'))
     if breaks:
         handles.append(Line2D([0],[0],color='#555555',ls=':',label='Clock break'))
-    fig.legend(handles=handles,loc='upper center',bbox_to_anchor=(.5,.995),
-               ncol=3 if len(handles)>4 or styles is _ERROR_SIGNALS else 4,
-               frameon=False,fontsize=11,handlelength=1.8,columnspacing=1.0,handletextpad=.5)
+    ax.legend(handles=handles, loc=loc, frameon=True, fancybox=False,
+              framealpha=1, edgecolor='#444444', fontsize=7, handlelength=1.7,
+              borderpad=.35, labelspacing=.25)
+
+
+def _save_figure(fig, path):
+    fig.savefig(path.with_suffix('.png'), dpi=300)
+    fig.savefig(path.with_suffix('.pdf'))
 
 
 def plot_session(df, basename, out_dir, *, stop_plots=False, report=None):
@@ -575,13 +582,13 @@ def plot_session(df, basename, out_dir, *, stop_plots=False, report=None):
     euler = _unwrap_euler_for_plot(euler, groups)
     if singular:
         print('[EGM PLOTS] Euler gimbal lock present; quaternion errors remain valid.')
-    with plt.rc_context({'font.size':12,'axes.titlesize':12,'axes.labelsize':12,
-                         'axes.titleweight':'bold','legend.fontsize':11,
+    with plt.rc_context({'font.size':10,'axes.titlesize':10,'axes.labelsize':10,
+                         'axes.titleweight':'normal','legend.fontsize':8,
                          'figure.facecolor':'white','axes.facecolor':'white'}):
         # Figure A: absolute Cartesian position and unwrapped absolute RPY angles.
-        fig=plt.figure(figsize=(6.5,8.2))
-        outer=fig.add_gridspec(2,1,left=.16,right=.98,top=.89 if breaks else .92,
-                               bottom=.075,hspace=.43)
+        fig=plt.figure(figsize=(7.2,7.0))
+        outer=fig.add_gridspec(2,1,left=.13,right=.98,top=.96,
+                               bottom=.075,hspace=.34)
         axes=[]
         for group in range(2):
             inner=outer[group].subgridspec(3,1,hspace=.15)
@@ -591,7 +598,6 @@ def plot_session(df, basename, out_dir, *, stop_plots=False, report=None):
                 if first is None: first=ax
                 ax.tick_params(labelbottom=(row==2))
                 axes.append(ax)
-        _figure_legend(fig,_PLOT_SIGNALS,breaks)
         for j,ax in enumerate(axes):
             is_ori=j>=3; axis=j%3
             data=euler if is_ori else pos
@@ -610,14 +616,14 @@ def plot_session(df, basename, out_dir, *, stop_plots=False, report=None):
                 ax.text(.5,.5,'Data unavailable',transform=ax.transAxes,ha='center',color='#666666')
         axes[0].set_title('(a) Translation tracking',loc='left',pad=6)
         axes[3].set_title('(b) Orientation tracking (RPY)',loc='left',pad=6)
+        _figure_legend(axes[0],_PLOT_SIGNALS,breaks,loc='upper left')
         for ax in (axes[2],axes[5]):
             ax.set_xlabel(time_label)
             ax.set_xlim(float(t[groups[0][0]]),float(t[groups[-1][-1]]) if len(df)>1 else 1.)
-        fig.savefig(plot_out/f'{basename}_tracking.png',dpi=300);plt.close(fig)
+        _save_figure(fig,plot_out/f'{basename}_tracking');plt.close(fig)
 
         # Figure B: Euclidean position errors and geodesic orientation errors.
-        fig,axes=plt.subplots(2,1,figsize=(6.5,4.7),sharex=False)
-        _figure_legend(fig,_ERROR_SIGNALS,breaks)
+        fig,axes=plt.subplots(2,1,figsize=(7.2,3.8),sharex=True)
         for ax,data,label,title in zip(axes,(pos_err,ori_err),('Error (mm)','Error (°)'),
                                         ('(a) Position error','(b) Orientation error')):
             for key,_,color,ls,lw in _ERROR_SIGNALS:
@@ -627,13 +633,14 @@ def plot_session(df, basename, out_dir, *, stop_plots=False, report=None):
             if not any(np.isfinite(v).any() for v in data.values()):
                 ax.text(.5,.5,'Data unavailable',transform=ax.transAxes,ha='center',color='#666666')
         for ax in axes:
-            ax.set_xlabel(time_label)
             ax.set_xlim(float(t[groups[0][0]]),float(t[groups[-1][-1]]) if len(df)>1 else 1.)
-        fig.subplots_adjust(left=.16,right=.98,top=.83,bottom=.13,hspace=.75)
-        fig.savefig(plot_out/f'{basename}_errors.png',dpi=300);plt.close(fig)
+        _figure_legend(axes[0],_ERROR_SIGNALS,breaks)
+        axes[-1].set_xlabel(time_label)
+        fig.subplots_adjust(left=.13,right=.98,top=.92,bottom=.13,hspace=.36)
+        _save_figure(fig,plot_out/f'{basename}_errors');plt.close(fig)
         if stop_plots:
             _plot_stop_response(df,report or {},t,groups,regions,pos,qs,pos_err,ori_err,plot_out,basename)
-    print('[EGM EVALUATION] Saved tracking and error PNGs to',plot_out)
+    print('[EGM EVALUATION] Saved tracking and error PNG/PDF to',plot_out)
 
 
 def _plot_stop_response(df, report, t, groups, regions, pos, qs, pos_err, ori_err, out, basename):
@@ -682,7 +689,6 @@ def _plot_stop_response(df, report, t, groups, regions, pos, qs, pos_err, ori_er
         print('[EGM PLOTS] No eligible moving events for optional stop response.');return
     fig,axes=plt.subplots(3,len(choices),figsize=(6.5,5.7),squeeze=False,sharex='col')
     handles=[Line2D([0],[0],color=c,lw=1.4,label=k) for k,c in [('Reference','#2166ac'),('Actual','#d95f02')]]
-    fig.legend(handles=handles,loc='upper center',bbox_to_anchor=(.5,.995),ncol=2,frameon=False)
     for col,(mode,(speed,i,direction,ev)) in enumerate(choices):
         g=groups[group_of[i]]
         # Do not mix the next motion command into the selected stop response.
@@ -717,6 +723,8 @@ def _plot_stop_response(df, report, t, groups, regions, pos, qs, pos_err, ori_er
         stop_label='SPACE release' if ev['stop_type'].startswith('SPACE_RELEASE') else 'Gesture stop'
         axes[0,col].set_title(f'({chr(97+col)}) {mode.title()} — {stop_label}' if len(choices)==1
                               else f'({chr(97+col)}) {mode.title()}\n{stop_label}',loc='left',pad=6)
+        axes[0,col].legend(handles=handles,loc='upper left',frameon=True,fancybox=False,
+                           framealpha=1,edgecolor='#444444',fontsize=8)
         local_regions=[(max(a-t[i],x[0]),min(b-t[i],x[-1])) for a,b in regions if b>=t[ix[0]] and a<=t[ix[-1]]]
         for row,label in enumerate((f'Excursion ({unit})',f'Speed ({unit}/s)',f'Error ({unit})')):
             ax=axes[row,col];_decorate_axis(ax,local_regions,[],label,error=row>0)
@@ -724,10 +732,65 @@ def _plot_stop_response(df, report, t, groups, regions, pos, qs, pos_err, ori_er
         axes[-1,col].set_xlabel('Time from stop command (s)')
         axes[-1,col].set_xlim(x[0],x[-1])
     fig.subplots_adjust(top=.88 if len(choices)==1 else .83,bottom=.11,left=.16,right=.98,hspace=.22,wspace=.55)
-    fig.savefig(out/f'{basename}_stop_response.png',dpi=300);plt.close(fig)
+    _save_figure(fig,out/f'{basename}_stop_response');plt.close(fig)
 
 
-def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_plots=True, report_dir="logs", stop_plots=False):
+def plot_report_details(df, vision_file, basename, out_dir, selection):
+    """Opt-in thesis plots, selected from the existing telemetry; no resampling."""
+    import matplotlib.pyplot as plt
+    out=Path(out_dir); out.mkdir(parents=True,exist_ok=True)
+    t,groups,label=_plot_clock(df)
+    if not groups: return
+    regions=_space_regions(df,t,groups)
+    breaks=[float((t[a[-1]]+t[b[0]])/2) for a,b in zip(groups[:-1],groups[1:])]
+    with plt.rc_context({'font.size':10,'axes.labelsize':10,'axes.titlesize':10,
+                         'figure.facecolor':'white','axes.facecolor':'white'}):
+        if 'filter' in selection and vision_file and Path(vision_file).exists():
+            v=pd.read_csv(vision_file)
+            cols=[f'{prefix}_{axis}' for prefix in ('raw','filt') for axis in 'xyz']
+            if len(v) and all(c in v for c in cols+['frame_timestamp_s']):
+                tv=pd.to_numeric(v.frame_timestamp_s,errors='coerce').to_numpy(float)
+                if np.isfinite(tv).any() and v[cols].notna().any().any():
+                    tv-=tv[np.isfinite(tv)][0]
+                    fig,axes=plt.subplots(3,1,figsize=(7.2,4.5),sharex=True)
+                    for ax,axis in zip(axes,'xyz'):
+                        for prefix,name,color in [('raw','Raw','#999999'),('filt','Filtered','#0072BD')]:
+                            ax.plot(tv,pd.to_numeric(v[f'{prefix}_{axis}'],errors='coerce')*1000,
+                                    color=color,lw=1,label=name)
+                        _decorate_axis(ax,[],[],f'{axis.upper()} (mm)')
+                    axes[0].legend(loc='upper right',fancybox=False,framealpha=1,edgecolor='#444444',fontsize=8)
+                    axes[-1].set_xlabel('Camera elapsed time (s)')
+                    fig.tight_layout(pad=.8); _save_figure(fig,out/f'{basename}_filter'); plt.close(fig)
+        if 'dynamics' in selection:
+            sets=[('ref_speed_mm_s','linear_ref_accel_mm_s2','linear_ref_jerk_mm_s3'),
+                  ('angular_ref_speed_deg_s','angular_ref_accel_deg_s2','angular_ref_jerk_deg_s3')]
+            if any(c in df and df[c].notna().any() for col in sets for c in col):
+                fig,axes=plt.subplots(3,2,figsize=(7.2,4.8),sharex=True)
+                for col,keys in enumerate(sets):
+                    unit='mm' if col==0 else 'deg'
+                    axes[0,col].set_title('Translation' if col==0 else 'Rotation')
+                    for row,(key,quantity,power) in enumerate(zip(keys,('Speed','Accel.','Jerk'),('','²','³'))):
+                        ax=axes[row,col]
+                        if key in df and df[key].notna().any():
+                            _plot_line(ax,t,df[key].to_numpy(float),groups,'#0072BD','-',1.05)
+                        else: ax.text(.5,.5,'Unavailable',transform=ax.transAxes,ha='center')
+                        _decorate_axis(ax,regions,breaks,f'{quantity} ({unit}/s{power})',error=True)
+                    axes[-1,col].set_xlabel(label)
+                fig.tight_layout(pad=.8); _save_figure(fig,out/f'{basename}_dynamics'); plt.close(fig)
+        if 'singularity' in selection and 'sigma_min_ref' in df and df.sigma_min_ref.notna().any():
+            fig,ax=plt.subplots(figsize=(7.2,2.8))
+            _plot_line(ax,t,df.sigma_min_ref.to_numpy(float),groups,'#0072BD','-',1.05)
+            guard=df.guard_status.fillna('').astype(str) if 'guard_status' in df else pd.Series('',index=df.index)
+            blocked=guard.str.startswith('GUARD:').to_numpy() & np.isfinite(t) & df.sigma_min_ref.notna().to_numpy()
+            if blocked.any():
+                ax.scatter(t[blocked],df.sigma_min_ref.to_numpy()[blocked],s=8,c='#D95319',label='Guard braking (any cause)')
+                ax.legend(loc='upper right',fancybox=False,framealpha=1,edgecolor='#444444',fontsize=8)
+            _decorate_axis(ax,regions,breaks,'Reference $\\sigma_{min}$',error=True)
+            ax.set_xlabel(label); fig.tight_layout(pad=.8)
+            _save_figure(fig,out/f'{basename}_singularity'); plt.close(fig)
+
+
+def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_plots=True, report_dir="logs", stop_plots=False, report_plots=()):
     path=Path(csv_file)
     df=pd.read_csv(path,low_memory=False)
     required=['t_mono_s','armed','event','actual_x_m','actual_y_m','actual_z_m',
@@ -738,9 +801,10 @@ def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_
         print('[EGM EVALUATION] EGM log is empty; nothing to analyze.')
         return None
     for c in df.columns:
-        if c not in ('event','reason','abb_dt_source','selected_tool_axis','rotation_status','translation_status','stop_type'):
+        if c not in ('event','reason','guard_status','abb_dt_source','selected_tool_axis','rotation_status','translation_status','stop_type'):
             df[c]=pd.to_numeric(df[c],errors='coerce')
     df=df.sort_values('t_mono_s').reset_index(drop=True)
+    detail_df=df.copy() if report_plots else None
     # Preserve the legacy summary speed mask for comparability. The optional
     # stop plot computes speed from continuous controller-clock poses instead.
     continuous = ((df['armed']==1) & (df['armed'].shift(1)==1)
@@ -862,7 +926,8 @@ def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_
         lines.append('NOT TESTED AT SPEED: no SPACE release with pre-stop actual speed >=20mm/s.')
     lines.append('Settling: within 0.25mm of 1s terminal pose, continuously for >=80ms; N/A if interrupted.')
     if 'angular_tracking' in report:
-        lines.append(f'Angular reference tracking RMSE: {report["angular_tracking"]["rmse_deg"]:.3f}deg (SPACE-active)')
+        angular_rmse=report['angular_tracking']['rmse_deg']
+        lines.append(f'Angular reference tracking RMSE: {angular_rmse:.3f}deg (SPACE-active)' if angular_rmse is not None else 'Angular reference tracking RMSE: unavailable (no active samples)')
     lines.append('NOTE: Do not treat uncalibrated raw-hand xcorr lag as end-to-end latency.')
 
     lines.append('\n[ACTIVE RMSE, mm]')
@@ -878,6 +943,8 @@ def analyze_session(csv_file, vision_file=None, out_dir="figs/direct_egm", make_
     if make_plots:
         try:
             plot_session(df, basename, out_dir, stop_plots=stop_plots, report=report)
+            if report_plots:
+                plot_report_details(detail_df, vision_file, basename, out_dir, report_plots)
         except ImportError as exc:
             print('[EGM EVALUATION] Plot dependency unavailable; saved text/JSON only:', exc)
     return report
@@ -891,7 +958,9 @@ def main():
     ap.add_argument('--report-dir',default='logs',help='TXT/JSON summary directory')
     ap.add_argument('--no-plots',action='store_true')
     ap.add_argument('--stop-plots',action='store_true',help='Also save representative moving stop response (Figure C)')
+    ap.add_argument('--report-plots',nargs='+',choices=['filter','dynamics','singularity'],default=[],
+                    help='Select additional thesis plots only when relevant')
     args=ap.parse_args()
-    analyze_session(args.csv_file,args.vision_file,args.out_dir,not args.no_plots,report_dir=args.report_dir,stop_plots=args.stop_plots)
+    analyze_session(args.csv_file,args.vision_file,args.out_dir,not args.no_plots,report_dir=args.report_dir,stop_plots=args.stop_plots,report_plots=args.report_plots)
 
 if __name__=='__main__':main()

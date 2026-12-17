@@ -64,6 +64,9 @@ def main():
     for value in (1, 0):
         worker._write_do3(client, *prepare(value))
         assert client.writes[-1] == (DO3_PATH, value)
+        event=worker.command_events[-1]
+        assert event['result']=='confirmed' and event['readback']==value
+        assert event['gesture_frame_mono_s'] <= event['post_mono_s'] <= event['readback_mono_s']
     for mode in ('RC_HOLD', 'VC'):
         cmd = prepare()
         system.robot_mode = mode
@@ -93,6 +96,7 @@ def main():
     client.ctrl = 'motoron'
     client.mismatch = True
     rejected(prepare(), writes=1)
+    assert worker.command_events[-1]['result']=='failed' and worker.command_events[-1]['readback']==0
 
     # Mock only HTTP transport: verify the real ABB request path and payload.
     requests = []

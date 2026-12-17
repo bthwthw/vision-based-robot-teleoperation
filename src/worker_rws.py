@@ -18,6 +18,7 @@ WARN_MSGTYPE = 2
 class RwsWorker:
     def __init__(self, system):
         self.sys = system
+        self.command_events = []
 
     def _publish(self, status, events):
         self.sys.shared_egm.write_rws({**status, "events": list(events)})
@@ -35,6 +36,19 @@ class RwsWorker:
                 and self.sys.shared_do3_command.read() == (value, timestamp))
 
     def _write_do3(self, client, value, timestamp):
+        event = {'requested': value, 'gesture_frame_mono_s': timestamp,
+                 'attempt_mono_s': time.perf_counter(), 'post_mono_s': None,
+                 'readback_mono_s': None, 'readback': None, 'result': 'failed'}
+        try:
+            self._write_do3_checked(client, value, timestamp, event)
+            event['result'] = 'confirmed'
+        except Exception as exc:
+            event['error'] = str(exc)
+            raise
+        finally:
+            self.command_events.append(event)
+
+    def _write_do3_checked(self, client, value, timestamp, event):
         if not self._command_current(value, timestamp):
             raise RwsError('DO3 command expired or not armed; repeat gesture when ready')
         mode = client.op_mode().upper()
@@ -43,8 +57,11 @@ class RwsWorker:
             raise RwsError(f"write blocked in {mode}/{ctrl}")
         if not self._command_current(value, timestamp):
             raise RwsError('DO3 command expired or not armed; repeat gesture when ready')
+        event['post_mono_s'] = time.perf_counter()
         client.set_signal(DO3_PATH, value)
         actual = client.get_signal(DO3_PATH)
+        event['readback_mono_s'] = time.perf_counter()
+        event['readback'] = actual
         if actual != value:
             raise RwsError(f"readback {actual}, requested {value}")
         print(f"[RWS] {DO3_SIGNAL}={actual}")
