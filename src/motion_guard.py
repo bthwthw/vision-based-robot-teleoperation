@@ -58,7 +58,11 @@ RC_HOME_R = Rotation.from_matrix(_rc_home_r)
 # RC survey 2026-12-18, separate from the historical BT1/VC design domain.
 # Bounds from C1, C2, P1, P2 and A; 25 mm outside clearance confirmed by operator
 # except below Zmin and towards the conveyor. Pending RC stop validation.
-RC_DEMO_WORKSPACE = np.array([[245.042,744.541],[-266.342,286.499],[16.5072,334.44]])/1000
+RC_DEMO_WORKSPACE = np.array([
+    [245.042, 744.541],  # X min, max (mm)
+    [-266.342, 286.499], # Y min, max (mm)
+    [16.5072, 390]    # Z min, max (mm)
+]) / 1000
 RC_CONVEYOR_POINTS = np.array([[245.042,-104.736,234.687],
                               [732.945,-266.342,234.677],
                               [732.913,-68.2954,234.722]])/1000

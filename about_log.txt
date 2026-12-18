@@ -38,4 +38,4 @@ Sau khi ổn áp, đang deploy trên RC:
 | `131749` | XYZ phụ | XYZ | Dừng xoay bằng SPACE |
 | `132846` | Chủ yếu XZ | Không | Mất dấu tay |
 | `133418` | Chủ yếu XZ | Không | Mất dấu tay ở vận tốc cao hơn |
-
+| `134928` | XYZ | XYZ | **Pick & Place – 2 objects - Z cao hơn** |
