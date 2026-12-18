@@ -20,3 +20,22 @@ Sau khi tính A max và Jerk max, dữ liệu:
 + PB_20261216_232942: left right
 + PB_20261216_233102: up down
 + PB_20261216_233359: kết hợp
+
+Sau khi ổn áp, đang deploy trên RC:
+| Mã phiên RC | Tịnh tiến | Xoay Tool | Nội dung |
+|---|---|---|---|
+| `111714` | XYZ | Không | Trước khi sửa RWS |
+| `112430` | XYZ | Không | Pick & Place – 1 object |
+| `112714` | XYZ | XY | Pick & Place – 1 object |
+| `113600` | XYZ | XY | Pick & Place – 1 object |
+| `114125` | Y | Không | Ngắt do trễ EGM |
+| `114317` | XYZ | XY | Pick & Place – 1 object |
+| `115348` | XYZ | XY | Pick & Place – 1 object |
+| `115937` | XYZ | XZ | **Pick & Place – 2 objects** |
+| `130547` | XYZ | XYZ | **Pick & Place – 2 objects** |
+| `131432` | Giữ tay yên | Không | Đánh giá bộ lọc |
+| `131613` | XYZ | Không | Dừng tịnh tiến bằng SPACE |
+| `131749` | XYZ phụ | XYZ | Dừng xoay bằng SPACE |
+| `132846` | Chủ yếu XZ | Không | Mất dấu tay |
+| `133418` | Chủ yếu XZ | Không | Mất dấu tay ở vận tốc cao hơn |
+
