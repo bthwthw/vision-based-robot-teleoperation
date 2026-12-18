@@ -39,3 +39,6 @@ Sau khi ổn áp, đang deploy trên RC:
 | `132846` | Chủ yếu XZ | Không | Mất dấu tay |
 | `133418` | Chủ yếu XZ | Không | Mất dấu tay ở vận tốc cao hơn |
 | `134928` | XYZ | XYZ | **Pick & Place – 2 objects - Z cao hơn** |
+
+Test độ lặp lại:
++ PP k xoay: RC_20261218_141249, RC_20261218_142217, RC_20261218_142507, RC_20261218_142634, RC_20261218_142755 
