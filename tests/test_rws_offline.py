@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from main import TeleopSystem
+from src import worker_rws
 from src.worker_rws import RwsWorker, DO3_PATH, RwsError
 from src.module_rws import RwsClient
 from src.worker_perception import GESTURE_DO3
@@ -36,6 +37,15 @@ def main():
     assert GESTURE_DO3 == {'Closed_Fist': 1, 'Open_Palm': 0}
     system = TeleopSystem(None, robot_mode='RC', enable_rws=True)
     system.is_running = True
+    system.system_ready = True
+    system.set_teleop_state(True,space_down=True)
+    started=system.do3_clutch_started_mono_s
+    system.set_teleop_state(True,space_down=True)
+    assert system.do3_clutch_started_mono_s==started
+    system.set_teleop_state(False,space_down=False)
+    system.set_teleop_state(True,space_down=True)
+    assert system.do3_clutch_started_mono_s>=started
+    system.do3_clutch_started_mono_s=0.
     worker = RwsWorker(system)
     client = FakeClient()
 
@@ -48,7 +58,7 @@ def main():
                       needs_release=False, status_mono_s=now)
         status.update(status_overrides)
         system.shared_egm.write_status(status)
-        system.shared_do3_command.write(value, now)
+        system.shared_do3_command.write((value,now), now)
         return value, now
 
     def rejected(command, *, writes=0):
@@ -83,10 +93,10 @@ def main():
         rejected(prepare(**status))
     cmd = prepare()
     old = cmd[1] - 1
-    system.shared_do3_command.write(1, old)
+    system.shared_do3_command.write((1,old), old)
     rejected((1, old))
     cmd = prepare()
-    system.shared_do3_command.write(0, time.perf_counter())
+    system.shared_do3_command.write((0,time.perf_counter()), time.perf_counter())
     rejected(cmd)
     client.mode = 'MANR'
     rejected(prepare())
@@ -97,6 +107,62 @@ def main():
     client.mismatch = True
     rejected(prepare(), writes=1)
     assert worker.command_events[-1]['result']=='failed' and worker.command_events[-1]['readback']==0
+
+    # Slow RWS poll may miss the first frame of a held gesture; the most
+    # recent matching frame is sufficient, not the gesture start timestamp.
+    client.mismatch = False
+    value,now = prepare()
+    episode = now-.5
+    system.shared_do3_command.write((value,episode),now)
+    worker._write_do3(client,value,episode)
+    assert worker.command_events[-1]['result']=='confirmed'
+    # During the HTTP preflight, a fresh frame for the same episode is valid.
+    value,episode = prepare()
+    original_mode=client.op_mode
+    client.op_mode=lambda: (system.shared_do3_command.write((value,episode),time.perf_counter()) or 'AUTO')
+    worker._write_do3(client,value,episode)
+    assert worker.command_events[-1]['post_frame_mono_s']>=episode
+    # A changed/released gesture or new SPACE episode invalidates the old request.
+    value,episode=prepare()
+    client.op_mode=lambda: (system.shared_do3_command.write(None,time.perf_counter()) or 'AUTO')
+    rejected((value,episode))
+    client.op_mode=original_mode
+    value,episode=prepare()
+    system.do3_clutch_started_mono_s=episode+.001
+    rejected((value,episode))
+    system.do3_clutch_started_mono_s=0.
+
+    # Exercise the real run-loop: refreshing the same episode must not repeat
+    # POST, a new episode must POST, and a held gesture before connect is ignored.
+    class PollClient(FakeClient):
+        def __init__(self,*args,**kwargs): super().__init__()
+        def get_signal(self,path): return self.writes[-1][1] if self.writes else 0
+        def elog(self): return []
+    poll=PollClient()
+    worker=RwsWorker(system)
+    prepare()
+    steps=0
+    episode=None
+    def advance(_):
+        nonlocal steps,episode
+        steps+=1
+        if steps==1:
+            _,episode=prepare(1)
+        elif steps in (2,3):
+            system.shared_do3_command.write((1,episode),time.perf_counter())
+        elif steps==4:
+            system.shared_do3_command.write(None,time.perf_counter())
+        elif steps==5:
+            prepare(0)
+        else:
+            system.is_running=False
+    original_client,original_sleep=worker_rws.RwsClient,worker_rws.time.sleep
+    worker_rws.RwsClient=lambda *a,**k: poll
+    worker_rws.time.sleep=advance
+    try: worker.run()
+    finally:
+        worker_rws.RwsClient,worker_rws.time.sleep=original_client,original_sleep
+    assert poll.writes==[(DO3_PATH,1),(DO3_PATH,0)],poll.writes
 
     # Mock only HTTP transport: verify the real ABB request path and payload.
     requests = []

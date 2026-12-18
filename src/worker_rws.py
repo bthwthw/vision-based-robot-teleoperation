@@ -23,24 +23,30 @@ class RwsWorker:
     def _publish(self, status, events):
         self.sys.shared_egm.write_rws({**status, "events": list(events)})
 
-    def _command_current(self, value, timestamp):
+    def _current_frame(self, value, episode):
         if not (self.sys.robot_mode=='RC' and self.sys.is_running and self.sys.teleop_active):
-            return False
+            return None
         active,_,fresh,space_down=self.sys._shared_controls.raw_snapshot()
         status=self.sys.shared_egm.read_status()
         now=time.perf_counter()
-        return (active and fresh and space_down and status.get('linked') and status.get('controller_ready')
+        command, timestamp = self.sys.shared_do3_command.read()
+        if (active and fresh and space_down and status.get('linked') and status.get('controller_ready')
                 and status.get('armed') and not status.get('needs_release',True)
                 and 0 <= now-status.get('status_mono_s',-1e9) <= EGM_STATUS_MAX_AGE_S
                 and 0 <= now-timestamp <= COMMAND_MAX_AGE_S
-                and self.sys.shared_do3_command.read() == (value, timestamp))
+                and episode >= self.sys.do3_clutch_started_mono_s
+                and command == (value, episode)):
+            return timestamp
+        return None
 
-    def _write_do3(self, client, value, timestamp):
-        event = {'requested': value, 'gesture_frame_mono_s': timestamp,
+    def _write_do3(self, client, value, episode):
+        _, timestamp = self.sys.shared_do3_command.read()
+        event = {'requested': value, 'gesture_start_mono_s': episode, 'gesture_frame_mono_s': timestamp,
                  'attempt_mono_s': time.perf_counter(), 'post_mono_s': None,
+                 'post_frame_mono_s': None,
                  'readback_mono_s': None, 'readback': None, 'result': 'failed'}
         try:
-            self._write_do3_checked(client, value, timestamp, event)
+            self._write_do3_checked(client, value, episode, event)
             event['result'] = 'confirmed'
         except Exception as exc:
             event['error'] = str(exc)
@@ -48,15 +54,17 @@ class RwsWorker:
         finally:
             self.command_events.append(event)
 
-    def _write_do3_checked(self, client, value, timestamp, event):
-        if not self._command_current(value, timestamp):
+    def _write_do3_checked(self, client, value, episode, event):
+        if self._current_frame(value, episode) is None:
             raise RwsError('DO3 command expired or not armed; repeat gesture when ready')
         mode = client.op_mode().upper()
         ctrl = client.ctrl_state().lower()
         if mode != "AUTO" or ctrl != "motoron":
             raise RwsError(f"write blocked in {mode}/{ctrl}")
-        if not self._command_current(value, timestamp):
+        timestamp = self._current_frame(value, episode)
+        if timestamp is None:
             raise RwsError('DO3 command expired or not armed; repeat gesture when ready')
+        event['post_frame_mono_s'] = timestamp
         event['post_mono_s'] = time.perf_counter()
         client.set_signal(DO3_PATH, value)
         actual = client.get_signal(DO3_PATH)
@@ -89,15 +97,16 @@ class RwsWorker:
                     client = RwsClient(RWS_HOST, RWS_PORT, **credentials)
                     client.ctrl_state()
                     # A reconnect requires a new gesture.
-                    _, last_command = self.sys.shared_do3_command.read()
+                    last_command = time.perf_counter()
                     print(f"[RWS] Connected to {RWS_HOST}:{RWS_PORT}")
                     status = {"online": True}
 
-                value, timestamp = self.sys.shared_do3_command.read()
-                if value in (0, 1) and timestamp > last_command:
-                    last_command = timestamp
+                command, _ = self.sys.shared_do3_command.read()
+                if command is not None and command[0] in (0,1) and command[1] > last_command:
+                    value, episode = command
+                    last_command = episode
                     try:
-                        self._write_do3(client, value, timestamp)
+                        self._write_do3(client, value, episode)
                     except RwsError as e:
                         print(f"[RWS] DO3: {e}")
                         last_write_err, t_write_err = str(e), now

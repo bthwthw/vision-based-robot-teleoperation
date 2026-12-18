@@ -6,6 +6,7 @@ main.py does not initialize OpenCV, RealSense or MediaPipe in the EGM child.
 SPACE/ESC are application-level controls, NOT safety-rated stops.
 """
 import threading
+import time
 from datetime import datetime
 import traceback
 import sys
@@ -132,6 +133,7 @@ class TeleopSystem:
 
         self.system_ready = False
         self.teleop_active = False
+        self.do3_clutch_started_mono_s = 0.0
         self.selected_tool_axis = 'Z'
 
         # Parent: GUI/Vision/RWS. Child: Motion/EGM. No legacy launcher.
@@ -142,7 +144,10 @@ class TeleopSystem:
 
     def set_teleop_state(self, active_target, space_down=None):
         # Keep the original window-focus + SPACE behavior.
-        self.teleop_active = bool(self.system_ready and active_target)
+        active = bool(self.system_ready and active_target)
+        if active and not self.teleop_active:
+            self.do3_clutch_started_mono_s = time.perf_counter()
+        self.teleop_active = active
         self._shared_controls.publish(self.teleop_active, self.selected_tool_axis, space_down)
 
     def start_all(self):

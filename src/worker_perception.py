@@ -57,6 +57,7 @@ class PerceptionWorker:
         gripper_state = "Open" if sim_gripper else None
         do3_command = getattr(self.sys, "shared_do3_command", None) if getattr(self.sys,"robot_mode",None)=="RC" else None
         previous_do3 = None
+        do3_episode = 0.0
         
         camera = RealSenseNode(playback_file=self.sys.playback_file)
         tracker = HandTrackerNode(model_path='model/gesture_recognizer.task')
@@ -140,9 +141,15 @@ class PerceptionWorker:
 
                 # A confirmed gesture can command DO3 even when wrist depth is missing.
                 do3 = GESTURE_DO3.get(confirmed)
-                if do3_command is not None and do3 != previous_do3:
-                    do3_command.write(do3, frame_received_mono)
-                    previous_do3 = do3
+                if do3_command is not None:
+                    if do3 != previous_do3:
+                        do3_episode = frame_received_mono
+                        previous_do3 = do3
+                    # Refresh only a currently observed confirmed gesture, not
+                    # the debouncer's retained value during its release grace.
+                    observed = (do3 is not None and gesture_raw == confirmed
+                                and gesture_score >= debouncer.min_score_by_label.get(confirmed,debouncer.min_score))
+                    do3_command.write((do3,do3_episode) if observed else None,frame_received_mono)
                 if sim_gripper and do3 is not None:
                     gripper_state = PYBULLET_GRIPPER[do3]
 

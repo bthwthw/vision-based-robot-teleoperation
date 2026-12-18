@@ -1,5 +1,7 @@
 # Commissioning RC – IRB 1200-5/0.9 (17/12/2026)
 
+**RWS 18/12, phiên RC_20261218_111714:** 10 yêu cầu DO3, 0 POST; 9/10 có tuổi frame lúc bắt đầu xử lý >200 ms (131–572 ms toàn bộ). Sửa giao tiếp nội bộ thành (giá trị, mốc bắt đầu đợt cử chỉ) + timestamp frame mới nhất khớp cử chỉ đã xác nhận. Một lần thử POST mỗi đợt; kiểm lại frame mới cùng đợt sau HTTP preflight, vẫn giới hạn 200 ms, SPACE/armed/AUTO/motoron; đợt trước reconnect hoặc clutch mới không được thực thi. Offline PASS (mock RWS và IPC); cần kiểm chứng DO3 vật lý, chưa đổi V/A/J hoặc guard.
+
 ## Cập nhật 18/12 — Hình học RC theo khảo sát băng chuyền
 
 - Mốc A=[732,942;272,591;334,440] mm, C1=[245,042;−104,736;234,687], C2=[732,945;−266,342;234,677], C3=[732,913;−68,2954;234,722]. Giữ X/Y max theo P1, Zmin theo P2. Miền demo RC: X=[245,042;744,541], Y=[−266,342;286,499], Z=[16,5072;334,440]. Giữ file thiết kế BT1 và VC nguyên vẹn.
