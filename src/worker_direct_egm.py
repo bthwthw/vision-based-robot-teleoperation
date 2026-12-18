@@ -274,7 +274,7 @@ class DirectEgmWorker:
                         solution = branch_joints(xyz,fb_rot,q_actual)
                         if (solution[0] is None or
                             np.max(np.abs(solution[0]-q_actual)) > math.radians(1.) or
-                            np.any(pose_risk(xyz,fb_rot,q_actual,solution) > 1e-8)):
+                            np.any(pose_risk(xyz,fb_rot,q_actual,solution,commissioning=True) > 1e-8)):
                             raise RuntimeError('RC start violates geometry/IK guard; no pose sent')
                         rc_initial = (xyz.copy(),fb_rot)
                     if not rc_pose_within(xyz,fb_rot):
@@ -515,7 +515,7 @@ class DirectEgmWorker:
                     q_feedback = np.deg2rad(joints)
                     solution = branch_joints(ref,out_rot,q_feedback)
                     sigma_ref = normalized_sigma_min(solution[0])
-                    near_warning = pose_warning(ref,out_rot,q_feedback,solution,sigma_ref)
+                    near_warning = pose_warning(ref,out_rot,q_feedback,solution,sigma_ref,commissioning=rc)
                 else:
                     near_warning = ''
                 warning = ('GUARD: '+guard_status) if guard_braking else near_warning

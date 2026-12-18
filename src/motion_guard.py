@@ -55,10 +55,35 @@ NAMES = ('WORKSPACE', 'LINEAR FOLLOW ERROR', 'ANGULAR STOP LEAD', 'SHOULDER',
 JOINT_SPEED = np.deg2rad(SPEED_DEG_S[1])
 RC_HOME_P, _rc_home_r, _ = fk_jac(HOME)
 RC_HOME_R = Rotation.from_matrix(_rc_home_r)
-RC_WORKSPACE = WORKSPACE.copy()
-# P95/peak tracking while moving 20 mm/s was about 4.4 mm; extrapolated
-# 75 mm/s lead ~16.5 mm. 25 mm is provisional, NOT a certified error bound.
-RC_REF_WORKSPACE = RC_WORKSPACE + np.array([.025,-.025])
+# RC survey 2026-12-18, separate from the historical BT1/VC design domain.
+# Bounds from C1, C2, P1, P2 and A; 25 mm outside clearance confirmed by operator
+# except below Zmin and towards the conveyor. Pending RC stop validation.
+RC_DEMO_WORKSPACE = np.array([[245.042,744.541],[-266.342,286.499],[16.5072,334.44]])/1000
+RC_CONVEYOR_POINTS = np.array([[245.042,-104.736,234.687],
+                              [732.945,-266.342,234.677],
+                              [732.913,-68.2954,234.722]])/1000
+RC_MARGIN_M = .025
+RC_WORKSPACE = RC_DEMO_WORKSPACE + np.array([[-RC_MARGIN_M,RC_MARGIN_M],
+                                             [-RC_MARGIN_M,RC_MARGIN_M],
+                                             [0.,RC_MARGIN_M]])
+RC_REF_WORKSPACE = RC_DEMO_WORKSPACE.copy()
+RC_REF_WORKSPACE[2,0] += RC_MARGIN_M  # no verified reserve below the floor
+RC_CONVEYOR_Z = float(np.max(RC_CONVEYOR_POINTS[:,2]))
+
+
+def rc_conveyor_y(x):
+    c1,_,c3 = RC_CONVEYOR_POINTS
+    return c1[1] + (max(float(x),c1[0])-c1[0])*(c3[1]-c1[1])/(c3[0]-c1[0])
+
+
+def rc_translation_within(low, high, *, reference=False):
+    """Conservative TCP containment of an entire stop box; not collision proof."""
+    box = RC_REF_WORKSPACE if reference else RC_WORKSPACE
+    low, high = np.asarray(low), np.asarray(high)
+    margin = RC_MARGIN_M if reference else 0.
+    return bool(np.all(low>=box[:,0]-1e-9) and np.all(high<=box[:,1]+1e-9)
+                and (low[2]>=RC_CONVEYOR_Z+margin-1e-9
+                     or low[1]>=rc_conveyor_y(high[0])+margin-1e-9))
 # BT1 convention: R = R_home @ Rz(yaw) @ Ry(pitch) @ Rx(roll).
 # Symmetric roll/pitch, full principal yaw; joint limits still constrain turns.
 _angles=np.asarray(DEMO_CONFIG['orientation_xyz_deg'],dtype=float)
@@ -84,8 +109,7 @@ def rc_orientation_within(rotation, *, reference=False, radius=0.):
 
 
 def rc_pose_within(position, rotation, *, reference=False):
-    box=RC_REF_WORKSPACE if reference else RC_WORKSPACE
-    return (bool(np.all(position>=box[:,0]-1e-9) and np.all(position<=box[:,1]+1e-9))
+    return (rc_translation_within(position,position,reference=reference)
             and rc_orientation_within(rotation,reference=reference))
 
 
@@ -136,9 +160,10 @@ def normalized_sigma_min(q):
     return 0. if q is None else float(np.linalg.svd(normalized_jacobian(q),compute_uv=False)[-1])
 
 
-def pose_risk(position, rotation, actual_q, solution=None, sigma=None):
+def pose_risk(position, rotation, actual_q, solution=None, sigma=None, *, commissioning=False):
     q,rho,c = branch_joints(position,rotation,actual_q) if solution is None else solution
-    box = max(0.,float(np.max(WORKSPACE[:,0]-position)),float(np.max(position-WORKSPACE[:,1])))
+    bounds = RC_REF_WORKSPACE if commissioning else WORKSPACE
+    box = max(0.,float(np.max(bounds[:,0]-position)),float(np.max(position-bounds[:,1])))
     shoulder = max(0.,SHOULDER_MARGIN-rho)
     phi = math.acos(max(-1.,min(1.,c)))
     elbow = max(0.,JOINT_MARGIN-min(phi,math.pi-phi))
@@ -151,7 +176,7 @@ def pose_risk(position, rotation, actual_q, solution=None, sigma=None):
     return np.array([box,0.,0.,shoulder,elbow,wrist,joint,0.,svd_risk])
 
 
-def pose_warning(position, rotation, actual_q, solution=None, sigma=None):
+def pose_warning(position, rotation, actual_q, solution=None, sigma=None, *, commissioning=False):
     q,rho,c = branch_joints(position,rotation,actual_q) if solution is None else solution
     if q is None: return 'NEAR / UNREACHABLE IK'
     if min(math.acos(max(-1.,min(1.,c))),math.pi-math.acos(max(-1.,min(1.,c)))) < 2*JOINT_MARGIN:
@@ -160,7 +185,11 @@ def pose_warning(position, rotation, actual_q, solution=None, sigma=None):
     if rho < 2*SHOULDER_MARGIN: return 'NEAR SHOULDER SINGULARITY'
     if (normalized_sigma_min(q) if sigma is None else sigma) < SIGMA_WARN: return 'NEAR SVD SINGULARITY'
     if np.min(np.minimum(q-JOINT_LIMITS[:,0],JOINT_LIMITS[:,1]-q)) < 2*JOINT_MARGIN: return 'NEAR JOINT LIMIT'
-    if np.min(np.minimum(position-WORKSPACE[:,0],WORKSPACE[:,1]-position)) < .020: return 'NEAR WORKSPACE BOUNDARY'
+    bounds = RC_REF_WORKSPACE if commissioning else WORKSPACE
+    if np.min(np.minimum(position-bounds[:,0],bounds[:,1]-position)) < .020: return 'NEAR WORKSPACE BOUNDARY'
+    if commissioning and max(position[2]-RC_CONVEYOR_Z,
+                             position[1]-rc_conveyor_y(position[0])) < RC_MARGIN_M+.020:
+        return 'NEAR CONVEYOR BOUNDARY'
     return ''
 
 
@@ -185,7 +214,7 @@ def check_candidate(motion, rotation, actual, actual_rot, joints, baseline, dt=.
     q = np.deg2rad(joints)
     p0,r0 = baseline
     previous_solution = branch_joints(p0,r0,q)
-    allowed = pose_risk(p0,r0,q,previous_solution)
+    allowed = pose_risk(p0,r0,q,previous_solution,commissioning=commissioning)
     # Reference itself must not worsen an already violated margin.
     prev_q = previous_solution[0]
     next_solution = branch_joints(motion.position, rotation.ref, q)
@@ -215,7 +244,7 @@ def check_candidate(motion, rotation, actual, actual_rot, joints, baseline, dt=.
     if commissioning:
         # Full polynomial coordinate extrema and directional angular bound.
         low,high = stop_box(lo,lp)
-        if np.any(low < RC_REF_WORKSPACE[:,0]-1e-9) or np.any(high > RC_REF_WORKSPACE[:,1]+1e-9):
+        if not rc_translation_within(low,high,reference=True):
             return 'RC COMMISSIONING WORKSPACE'
         # Enclose the full angular polynomial in a rotation-vector box; Exp
         # is non-expansive, hence this center/radius contains the SO(3) path.
@@ -224,7 +253,7 @@ def check_candidate(motion, rotation, actual, actual_rot, joints, baseline, dt=.
         radius=float(np.linalg.norm((ah-al)*.5))
         if not rc_orientation_within(Rotation.from_rotvec(center)*ar,reference=True,radius=radius):
             return 'RC COMMISSIONING ORIENTATION'
-    if not motion.braking:
+    if not motion.braking and not commissioning:
         low,high = stop_box(lo,lp)
         if max(float(np.max(WORKSPACE[:,0]-low)),float(np.max(high-WORKSPACE[:,1]))) > allowed[0]+1e-8:
             return 'WORKSPACE'
@@ -244,7 +273,7 @@ def check_candidate(motion, rotation, actual, actual_rot, joints, baseline, dt=.
         if prev_q is not None and sample_q is not None and t>prev_t and np.any(np.abs(sample_q-prev_q)>JOINT_SPEED*(t-prev_t)+1e-8):
             return 'STOP JOINT SPEED'
         prev_q, prev_t = sample_q, t
-        risk = pose_risk(p,rot,q,solution,next_sigma if t==0 else None)
+        risk = pose_risk(p,rot,q,solution,next_sigma if t==0 else None,commissioning=commissioning)
         # Linear following error is a present-reference condition, not a
         # global budget on the future braking trajectory. Geometry still checks
         # the full stop, and angular stop budget remains unchanged.

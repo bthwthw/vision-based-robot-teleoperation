@@ -17,7 +17,7 @@ from pathlib import Path
 # call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat" x64 
 
 PB = None # r'data\nnew_ket hop.db3' # 
-ROBOT_MODE = "RC_HOLD"  # Confirm full-demo physical clearance before selecting RC
+ROBOT_MODE = "RC"  # Confirm full-demo physical clearance before selecting RC
 EGM_ENDPOINTS = {"VC": ("127.0.0.1", "127.0.0.1", 6510),
                  "RC_HOLD": ("192.168.125.5", "192.168.125.1", 6510),
                  "RC": ("192.168.125.5", "192.168.125.1", 6510)}
@@ -91,6 +91,8 @@ def _session_config(system):
                     'stop_accel_rad_s2': o.STOP_DECEL, 'stop_jerk_rad_s3': o.STOP_ANG_JERK},
         'workspace_m': (g.RC_WORKSPACE if rc else g.WORKSPACE).tolist(),
         'reference_workspace_m': (g.RC_REF_WORKSPACE if rc else g.WORKSPACE).tolist(),
+        'rc_conveyor_survey_m': g.RC_CONVEYOR_POINTS.tolist() if rc else None,
+        'rc_conveyor_reference_margin_m': g.RC_MARGIN_M if rc else None,
         'demo_orientation_xyz_deg': g.DEMO_CONFIG['orientation_xyz_deg'],
         'rc_reference_roll_pitch_rad': g.RC_REF_TILT_LIMIT_RAD.tolist() if rc else None,
         'sigma_warn': g.SIGMA_WARN, 'sigma_stop': g.SIGMA_STOP,

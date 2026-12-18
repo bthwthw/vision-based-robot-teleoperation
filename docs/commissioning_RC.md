@@ -1,5 +1,12 @@
 # Commissioning RC – IRB 1200-5/0.9 (17/12/2026)
 
+## Cập nhật 18/12 — Hình học RC theo khảo sát băng chuyền
+
+- Mốc A=[732,942;272,591;334,440] mm, C1=[245,042;−104,736;234,687], C2=[732,945;−266,342;234,677], C3=[732,913;−68,2954;234,722]. Giữ X/Y max theo P1, Zmin theo P2. Miền demo RC: X=[245,042;744,541], Y=[−266,342;286,499], Z=[16,5072;334,440]. Giữ file thiết kế BT1 và VC nguyên vẹn.
+- Người dùng xác nhận khoảng hở vật lý thêm 25 mm bên ngoài năm mặt trừ Zmin; actual box dùng khoảng này, reference giữ biên demo năm mặt. Riêng Zmin vẫn có inset reference 25 mm cho đến khi đánh giá stop thực tế. Chưa coi 25 mm là cận sai số hoặc khoảng cách dừng an toàn.
+- Biên băng chuyền: lấy z_c=max(Z_C1,Z_C2,Z_C3); y_c(x)=y_C1+(max(x,x_C1)−x_C1)(y_C3−y_C1)/(x_C3−x_C1). Với hộp quét dừng [low,high], yêu cầu low_z≥z_c+m hoặc low_y≥y_c(high_x)+m, m=0 khi kiểm feedback và 25 mm khi kiểm reference. Đây là kiểm tra bảo thủ TCP; C1–C3 là mốc khảo sát có khoảng hở, không phải mô hình chính xác bề mặt hoặc toàn thân/tool/payload. Không dùng để xác nhận tiếp xúc pick/place sát mặt bàn/băng chuyền.
+- Giữ V=75 mm/s, W=3°/s, A/J, SVD, IK và góc như cũ; không cập nhật đường nhiệm vụ BT1–BT3. Chỉ lệnh RC trong nội miền đã xác nhận; chưa tiếp cận Zmin hoặc băng chuyền. Log session lưu các mốc hình học và margin; đánh giá dữ liệu tracking/stop trước khi duyệt bước tiếp.
+
 ## Cập nhật 15:32 — RC 8 ms (cần xác minh HOLD lại)
 
 RC 153237: hai gap đơn cách 48 ms; chênh elapsed PC–ABB tăng 616,6 ms, P95 xử lý 5,91 ms. Chuyển riêng RC sang `RC_SAMPLE_MS=8`; sửa `\\SampleRate:=8` trong `EGMActPose` của `DirectPoseReal` trên RC, giữ profile, LP10, MSD40, CommTimeout=2 s. Không thay VC. Python xác nhận 7–9 ms; gap đơn 15–17 ms cho tối đa 3/1 s, cách ≥32 ms, không bù bước (motion dt=8 ms). Thêm kiểm tra tăng trễ tương đối RX (ngưỡng ứng dụng tạm 100 ms; không phải latency tuyệt đối/safety-rated). `main.py` RC_HOLD; chỉ chuyển RC khi HOLD đạt và khoảng hở được xác nhận. Miền actual ±100 mm/15°, reference ±90 mm/13°, không yêu cầu Home nếu pose đứng yên thỏa guard; V=20 mm/s, W=2°/s. Giữ nguyên guard và không cố test sát biên (max lỗi bám phiên 153237 15,03 mm, dự phòng 10 mm chưa được xác nhận). Các mục lịch sử dưới đây có thông số 4 ms hoặc ±20 mm là cấu hình cũ.

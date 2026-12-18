@@ -11,7 +11,8 @@ from scipy.spatial.transform import Rotation
 from src import egm_pb2, worker_direct_egm as worker
 from src.motion_guard import (branch_joints, rc_pose_within, check_candidate, rc_orientation_within, stop_box,
                               RC_HOME_P, RC_HOME_R, RC_WORKSPACE, RC_REF_WORKSPACE,
-                              RC_TILT_LIMIT_RAD, RC_REF_TILT_LIMIT_RAD)
+                              RC_TILT_LIMIT_RAD, RC_REF_TILT_LIMIT_RAD, RC_CONVEYOR_Z,
+                              RC_MARGIN_M, rc_conveyor_y, rc_translation_within)
 from src.motion_profile import OnlineTranslation, PolynomialStop3D
 from src.orientation_control import ToolRotation, STOP_DECEL, STOP_ANG_JERK
 from src.orientation_control import rotation_to_wxyz, wxyz_to_rotation
@@ -114,11 +115,13 @@ def check_boundaries():
     # envelope may use it. Actual outside the hard limit remains a fault.
     for axis in range(3):
         for idx,sign in enumerate((-1,1)):
-            p=RC_HOME_P.copy(); p[axis]=RC_REF_WORKSPACE[axis,idx]+sign*.002
+            base=RC_HOME_P.copy()
+            if axis==1 and idx==0: base[2]=.29  # above the conveyor reserve
+            p=base.copy(); p[axis]=RC_REF_WORKSPACE[axis,idx]+sign*.002
             assert rc_pose_within(p,RC_HOME_R) and not rc_pose_within(p,RC_HOME_R,reference=True)
             p[axis]=RC_WORKSPACE[axis,idx]+sign*.001
             assert not rc_pose_within(p,RC_HOME_R)
-            edge=RC_HOME_P.copy(); edge[axis]=RC_REF_WORKSPACE[axis,idx]-sign*.00001
+            edge=base.copy(); edge[axis]=RC_REF_WORKSPACE[axis,idx]-sign*.00001
             q,_,_=branch_joints(edge,RC_HOME_R,HOME); assert q is not None
             m=OnlineTranslation(worker.RC_SPEED_MPS,.84556,8.82731,3,102.17); m.reset(edge)
             rot=ToolRotation(); rot.cancel(RC_HOME_R,'TEST')
@@ -127,6 +130,33 @@ def check_boundaries():
             m.velocity[axis]=-sign*.01
             result=check_candidate(m,rot,edge,RC_HOME_R,np.degrees(q),(edge,RC_HOME_R),commissioning=True)
             assert not result,result
+    # Conveyor lower region: check the sloped edge, vertical top and full braking box.
+    x=.5
+    y=rc_conveyor_y(x)
+    z=RC_CONVEYOR_Z
+    p=np.array([x,y+.001,z-.04])
+    assert rc_pose_within(p,RC_HOME_R) and not rc_pose_within(p,RC_HOME_R,reference=True)
+    p[1]=y-.001
+    assert not rc_pose_within(p,RC_HOME_R)
+    p[2]=z+RC_MARGIN_M+.001
+    assert rc_pose_within(p,RC_HOME_R,reference=True)
+    p[2]=z+RC_MARGIN_M-.001
+    assert not rc_pose_within(p,RC_HOME_R,reference=True)
+    # Each endpoint separately inside, but bounding box crosses the sloped edge.
+    low=np.array([.3,rc_conveyor_y(.3)+RC_MARGIN_M+.001,z-.04])
+    high=np.array([.7,rc_conveyor_y(.7)+RC_MARGIN_M+.001,z-.04])
+    assert rc_pose_within(low,RC_HOME_R,reference=True)
+    assert rc_pose_within(high,RC_HOME_R,reference=True)
+    assert not rc_translation_within(low,high,reference=True)
+    # Predict a stop moving into the conveyor from the permitted side.
+    edge=np.array([x,y+RC_MARGIN_M+.00001,z-.04])
+    q,_,_=branch_joints(edge,RC_HOME_R,HOME); assert q is not None
+    m=OnlineTranslation(worker.RC_SPEED_MPS,.84556,8.82731,3,102.17); m.reset(edge)
+    rot=ToolRotation(); rot.cancel(RC_HOME_R,'TEST')
+    m.velocity[1]=-.01
+    assert check_candidate(m,rot,edge,RC_HOME_R,np.degrees(q),(edge,RC_HOME_R),commissioning=True)=='RC COMMISSIONING WORKSPACE'
+    m.velocity[1]=.01
+    assert not check_candidate(m,rot,edge,RC_HOME_R,np.degrees(q),(edge,RC_HOME_R),commissioning=True)
     # Full principal yaw is allowed, independent of orientation wrap at +/-180.
     for yaw in (-180,-179,0,179,180):
         r=RC_HOME_R*Rotation.from_euler('xyz',[20.,-20.,yaw],degrees=True)
