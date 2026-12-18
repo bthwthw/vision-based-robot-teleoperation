@@ -1,0 +1,481 @@
+{
+  "source": "logs\\RC_20261218_115348_direct_met.csv",
+  "samples": 16109,
+  "active_samples": 14059,
+  "duration_s": 129.897,
+  "active_duration_s": 113.32496819991502,
+  "note": "Perception ms excludes frame wait and sensor exposure; motion correlation is apparent lag, not end-to-end latency.",
+  "all": {
+    "perception_ms": {
+      "n": 15977,
+      "mean": 73.04814734950835,
+      "median": 72.64399999985471,
+      "p95": 79.56139999441803,
+      "max": 91.36950000538492
+    },
+    "vision_age_ms": {
+      "n": 15977,
+      "mean": 32.73954697999024,
+      "median": 32.49119999236427,
+      "p95": 63.49443999351932,
+      "max": 132.8108999878168
+    },
+    "egm_rx_interval_ms": {
+      "n": 16108,
+      "mean": 8.064131276384158,
+      "median": 8.072500000707805,
+      "p95": 9.605534984439146,
+      "max": 41.56519999378361
+    },
+    "egm_packet_process_ms": {
+      "n": 16109,
+      "mean": 5.193609746012273,
+      "median": 5.076100002042949,
+      "p95": 8.272120007313788,
+      "max": 27.33549999538809
+    },
+    "target_ref_gap_mm": {
+      "n": 16109,
+      "mean": 2.5693441968899884,
+      "median": 0.3952886222339366,
+      "p95": 14.977740609553274,
+      "max": 75.00264668267732
+    },
+    "ref_follow_error_mm": {
+      "n": 16109,
+      "mean": 3.5695212071770035,
+      "median": 1.3855451021595615,
+      "p95": 13.177066785697194,
+      "max": 14.09316846618858
+    },
+    "raw_target_error_mm": {
+      "n": 16109,
+      "mean": 5.824419389921266,
+      "median": 1.6011217865577434,
+      "p95": 27.585546177779854,
+      "max": 88.22337174731119
+    },
+    "actual_speed_mm_s": {
+      "n": 16108,
+      "mean": 16.712922240220916,
+      "median": 7.171783940187199,
+      "p95": 60.990553349386424,
+      "max": 75.1823859136589
+    },
+    "ref_speed_mm_s": {
+      "n": 14047,
+      "mean": 22.68221774260817,
+      "median": 13.53904120665086,
+      "p95": 62.5048273933461,
+      "max": 72.53629882010537
+    },
+    "command_speed_mm_s": {
+      "n": 14059,
+      "mean": 22.691283600342,
+      "median": 13.598278401948598,
+      "p95": 62.57582446262586,
+      "max": 72.54051253373078
+    }
+  },
+  "active": {
+    "perception_ms": {
+      "n": 14059,
+      "mean": 73.12706439302733,
+      "median": 72.65910002752207,
+      "p95": 79.66689998283982,
+      "max": 91.36950000538492
+    },
+    "vision_age_ms": {
+      "n": 14059,
+      "mean": 32.715409253845976,
+      "median": 32.48130000429228,
+      "p95": 63.430260005407035,
+      "max": 79.61130002513528
+    },
+    "egm_rx_interval_ms": {
+      "n": 14059,
+      "mean": 8.064178234578888,
+      "median": 8.071199990808964,
+      "p95": 9.728380004526114,
+      "max": 16.957699990598485
+    },
+    "egm_packet_process_ms": {
+      "n": 14059,
+      "mean": 5.588796351006553,
+      "median": 5.272799986414611,
+      "p95": 8.467349980492143,
+      "max": 15.469599980860949
+    },
+    "target_ref_gap_mm": {
+      "n": 14059,
+      "mean": 2.943990729618097,
+      "median": 0.5528139465930911,
+      "p95": 16.385977834981702,
+      "max": 75.00264668267732
+    },
+    "ref_follow_error_mm": {
+      "n": 14059,
+      "mean": 4.082069274093586,
+      "median": 2.016647081017929,
+      "p95": 13.198726957173836,
+      "max": 14.09316846618858
+    },
+    "raw_target_error_mm": {
+      "n": 14059,
+      "mean": 6.66576333667466,
+      "median": 2.4007734455507888,
+      "p95": 29.065617890122567,
+      "max": 88.22337174731119
+    },
+    "actual_speed_mm_s": {
+      "n": 14059,
+      "mean": 19.086752694834562,
+      "median": 9.89819781285004,
+      "p95": 61.223788192812044,
+      "max": 75.1823859136589
+    },
+    "ref_speed_mm_s": {
+      "n": 14047,
+      "mean": 22.68221774260817,
+      "median": 13.53904120665086,
+      "p95": 62.5048273933461,
+      "max": 72.53629882010537
+    },
+    "command_speed_mm_s": {
+      "n": 14059,
+      "mean": 22.691283600342,
+      "median": 13.598278401948598,
+      "p95": 62.57582446262586,
+      "max": 72.54051253373078
+    }
+  },
+  "rmse_active_mm": {
+    "raw_target_error_mm": 12.41257746318406,
+    "target_ref_gap_mm": 7.716182843278871,
+    "ref_follow_error_mm": 6.081837206951563,
+    "raw_actual_x": 5.932750704226718,
+    "ref_actual_x": 2.958140761829274,
+    "raw_actual_y": 9.067835227468041,
+    "ref_actual_y": 4.040266874731333,
+    "raw_actual_z": 6.0538345408948695,
+    "ref_actual_z": 3.4517228489571985
+  },
+  "apparent_motion_lag": [],
+  "apparent_motion_lag_status": "DISABLED_UNCALIBRATED",
+  "vc_realtime_factor": {
+    "status": "ESTIMATED_VC_RATE",
+    "longest_segment": {
+      "packets": 16109,
+      "pc_elapsed_s": 129.897,
+      "controller_elapsed_s": 129.893,
+      "factor": 1.0
+    },
+    "two_second_windows_n": 256,
+    "two_second_windows_median": 1.0000459609401862,
+    "two_second_windows_p05": 0.9991255084952111,
+    "two_second_windows_p95": 1.0012787691813105,
+    "segments": [
+      {
+        "packets": 16109,
+        "pc_elapsed_s": 129.897,
+        "controller_elapsed_s": 129.893,
+        "factor": 1.0
+      }
+    ]
+  },
+  "rotation_stop": {
+    "status": "MEASURED_CONTROLLER_TIME",
+    "window_ms": 500,
+    "settling_window_ms": 1000,
+    "settling_tolerance_deg": 0.2,
+    "events": [
+      {
+        "stop_type": "GESTURE_STOP",
+        "event_source": "logged",
+        "t_pc_s": 26.193,
+        "t_abb_s": 26.191,
+        "axis": "Tool Y",
+        "cmd_direction": -1,
+        "forward_excursion_deg": 0.7289,
+        "return_from_peak_deg": 0.0,
+        "total_rotation_path_deg": 0.7325,
+        "time_to_forward_peak_ms_abb": 500.0,
+        "settling_time_ms_abb": 210.0,
+        "net_rotation_500ms_deg": 0.7289,
+        "net_axis_signed_deg": 0.7289,
+        "reference_step_deg": 0.0237719999999975,
+        "lead_deg_at_stop": 0.6246194027486724,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "GESTURE_STOP",
+        "event_source": "logged",
+        "t_pc_s": 30.692,
+        "t_abb_s": 30.691,
+        "axis": "Tool X",
+        "cmd_direction": 1,
+        "forward_excursion_deg": 0.7231,
+        "return_from_peak_deg": 0.0,
+        "total_rotation_path_deg": 0.7592,
+        "time_to_forward_peak_ms_abb": 500.0,
+        "settling_time_ms_abb": 210.0,
+        "net_rotation_500ms_deg": 0.7232,
+        "net_axis_signed_deg": 0.7231,
+        "reference_step_deg": 0.0237719999999998,
+        "lead_deg_at_stop": 0.628354472542643,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "GESTURE_STOP",
+        "event_source": "logged",
+        "t_pc_s": 33.539,
+        "t_abb_s": 33.538,
+        "axis": "Tool Y",
+        "cmd_direction": -1,
+        "forward_excursion_deg": 0.7391,
+        "return_from_peak_deg": 0.0003,
+        "total_rotation_path_deg": 0.7562,
+        "time_to_forward_peak_ms_abb": 491.0,
+        "settling_time_ms_abb": 209.0,
+        "net_rotation_500ms_deg": 0.7388,
+        "net_axis_signed_deg": 0.7388,
+        "reference_step_deg": 0.0237719945054417,
+        "lead_deg_at_stop": 0.6333801310420055,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "GESTURE_STOP",
+        "event_source": "logged",
+        "t_pc_s": 54.675,
+        "t_abb_s": 54.673,
+        "axis": "Tool X",
+        "cmd_direction": 1,
+        "forward_excursion_deg": 0.7424,
+        "return_from_peak_deg": 0.0,
+        "total_rotation_path_deg": 0.7706,
+        "time_to_forward_peak_ms_abb": 500.0,
+        "settling_time_ms_abb": 218.0,
+        "net_rotation_500ms_deg": 0.7426,
+        "net_axis_signed_deg": 0.7424,
+        "reference_step_deg": 0.0237719998677279,
+        "lead_deg_at_stop": 0.634977221621383,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "GESTURE_STOP",
+        "event_source": "logged",
+        "t_pc_s": 59.402,
+        "t_abb_s": 59.399,
+        "axis": "Tool X",
+        "cmd_direction": -1,
+        "forward_excursion_deg": 0.7296,
+        "return_from_peak_deg": 0.0,
+        "total_rotation_path_deg": 0.7469,
+        "time_to_forward_peak_ms_abb": 500.0,
+        "settling_time_ms_abb": 209.0,
+        "net_rotation_500ms_deg": 0.7297,
+        "net_axis_signed_deg": 0.7296,
+        "reference_step_deg": 0.0237719999999997,
+        "lead_deg_at_stop": 0.6296954074652773,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "GESTURE_STOP",
+        "event_source": "logged",
+        "t_pc_s": 64.343,
+        "t_abb_s": 64.342,
+        "axis": "Tool Y",
+        "cmd_direction": 1,
+        "forward_excursion_deg": 0.7338,
+        "return_from_peak_deg": 0.0201,
+        "total_rotation_path_deg": 0.761,
+        "time_to_forward_peak_ms_abb": 435.0,
+        "settling_time_ms_abb": 209.0,
+        "net_rotation_500ms_deg": 0.7158,
+        "net_axis_signed_deg": 0.7158,
+        "reference_step_deg": 0.0237719999999992,
+        "lead_deg_at_stop": 0.628470728633355,
+        "window_basis": "ABB controller time"
+      }
+    ],
+    "groups": {
+      "GESTURE_STOP": {
+        "n": 6,
+        "metrics": {
+          "forward_excursion_deg": {
+            "n": 6,
+            "median": 0.7317,
+            "p25": 0.729075,
+            "p75": 0.737775,
+            "mean": 0.7328166666666668,
+            "max": 0.7424
+          },
+          "return_from_peak_deg": {
+            "n": 6,
+            "median": 0.0,
+            "p25": 0.0,
+            "p75": 0.000225,
+            "mean": 0.0034000000000000002,
+            "max": 0.0201
+          },
+          "total_rotation_path_deg": {
+            "n": 6,
+            "median": 0.7577,
+            "p25": 0.749225,
+            "p75": 0.7605500000000001,
+            "mean": 0.7544,
+            "max": 0.7706
+          },
+          "time_to_forward_peak_ms_abb": {
+            "n": 6,
+            "median": 500.0,
+            "p25": 493.25,
+            "p75": 500.0,
+            "mean": 487.6666666666667,
+            "max": 500.0
+          },
+          "settling_time_ms_abb": {
+            "n": 6,
+            "median": 209.5,
+            "p25": 209.0,
+            "p75": 210.0,
+            "mean": 210.83333333333334,
+            "max": 218.0
+          },
+          "reference_step_deg": {
+            "n": 6,
+            "median": 0.02377199999999835,
+            "p25": 0.023771999900795298,
+            "p75": 0.023771999999999575,
+            "mean": 0.023771999062194297,
+            "max": 0.0237719999999998
+          }
+        }
+      }
+    },
+    "excluded": [],
+    "note": "Forward excursion projects actual orientation on stop-axis and command direction; net displacement is not stopping distance."
+  },
+  "translation_stop": {
+    "status": "MEASURED_CONTROLLER_TIME",
+    "window_ms": 500,
+    "moving_threshold_mm_s": 20.0,
+    "settling_window_ms": 1000,
+    "settling_tolerance_mm": 0.25,
+    "events": [
+      {
+        "stop_type": "SPACE_RELEASE_XYZ",
+        "t_pc_s": 15.895,
+        "t_abb_s": 15.894,
+        "classification": "NEAR_IDLE",
+        "pre_actual_speed_mm_s": 3.162,
+        "pre_reference_speed_mm_s": 6.13,
+        "forward_excursion_mm": 0.2857,
+        "return_from_peak_mm": 0.0,
+        "total_translation_path_mm": 0.6776,
+        "time_to_forward_peak_ms_abb": 500.0,
+        "settling_time_ms_abb": 161.0,
+        "net_displacement_500ms_mm": 0.4692,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "SPACE_RELEASE_XYZ",
+        "t_pc_s": 68.82,
+        "t_abb_s": 68.817,
+        "classification": "NEAR_IDLE",
+        "pre_actual_speed_mm_s": 4.94,
+        "pre_reference_speed_mm_s": 8.726,
+        "forward_excursion_mm": 0.0791,
+        "return_from_peak_mm": 0.0463,
+        "total_translation_path_mm": 0.9539,
+        "time_to_forward_peak_ms_abb": 89.0,
+        "settling_time_ms_abb": 186.0,
+        "net_displacement_500ms_mm": 0.8289,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "SPACE_RELEASE_XYZ",
+        "t_pc_s": 84.802,
+        "t_abb_s": 84.8,
+        "classification": "LOW_SPEED",
+        "pre_actual_speed_mm_s": 14.694,
+        "pre_reference_speed_mm_s": 4.532,
+        "forward_excursion_mm": 1.7263,
+        "return_from_peak_mm": 0.0,
+        "total_translation_path_mm": 2.0441,
+        "time_to_forward_peak_ms_abb": 500.0,
+        "settling_time_ms_abb": 331.0,
+        "net_displacement_500ms_mm": 1.8804,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "SPACE_RELEASE_XYZ",
+        "t_pc_s": 110.647,
+        "t_abb_s": 110.645,
+        "classification": "LOW_SPEED",
+        "pre_actual_speed_mm_s": 6.043,
+        "pre_reference_speed_mm_s": 3.895,
+        "forward_excursion_mm": 0.4617,
+        "return_from_peak_mm": 0.0,
+        "total_translation_path_mm": 0.8804,
+        "time_to_forward_peak_ms_abb": 500.0,
+        "settling_time_ms_abb": 218.0,
+        "net_displacement_500ms_mm": 0.5093,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "SPACE_RELEASE_XYZ",
+        "t_pc_s": 117.099,
+        "t_abb_s": 117.096,
+        "classification": "NEAR_IDLE",
+        "pre_actual_speed_mm_s": 0.058,
+        "pre_reference_speed_mm_s": 0.0,
+        "forward_excursion_mm": 0.0096,
+        "return_from_peak_mm": 0.0,
+        "total_translation_path_mm": 0.0307,
+        "time_to_forward_peak_ms_abb": 452.0,
+        "settling_time_ms_abb": 0.0,
+        "net_displacement_500ms_mm": 0.0098,
+        "window_basis": "ABB controller time"
+      },
+      {
+        "stop_type": "SPACE_RELEASE_XYZ",
+        "t_pc_s": 127.383,
+        "t_abb_s": 127.377,
+        "classification": "NEAR_IDLE",
+        "pre_actual_speed_mm_s": 1.226,
+        "pre_reference_speed_mm_s": 1.205,
+        "forward_excursion_mm": 0.2377,
+        "return_from_peak_mm": 0.021,
+        "total_translation_path_mm": 0.7895,
+        "time_to_forward_peak_ms_abb": 404.0,
+        "settling_time_ms_abb": 81.0,
+        "net_displacement_500ms_mm": 0.2536,
+        "window_basis": "ABB controller time"
+      }
+    ],
+    "eligible_moving_events": 0,
+    "moving_groups": {},
+    "excluded": [],
+    "note": "High-speed stopping conclusion requires releases at measured pre-stop actual velocity >=20mm/s, ideally 50-100mm/s."
+  },
+  "angular_tracking": {
+    "rmse_deg": 0.2260649078396524,
+    "p95_deg": 0.6549861529724422
+  },
+  "dropped_rows_last": 0,
+  "vision": {
+    "file": "logs\\RC_20261218_115348_direct_vision.csv",
+    "frames": 2201,
+    "valid_hand_frames": 1906,
+    "valid_fraction": 0.8659700136301681,
+    "frame_interval_ms": {
+      "n": 2200,
+      "mean": 68.88681812719865,
+      "median": 66.99991226196289,
+      "p95": 99.99990463256836,
+      "max": 136.0001564025879
+    },
+    "frame_rate_median_hz": 14.92539267947249
+  }
+}

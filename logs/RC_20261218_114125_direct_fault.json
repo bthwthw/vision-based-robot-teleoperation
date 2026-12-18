@@ -1,0 +1,51 @@
+{
+  "session": "RC_20261218_114125",
+  "mode": "RC",
+  "reason": "RC RX_DELAY_GROWTH: 101.8 ms; controller stop required",
+  "exception_type": "RuntimeError",
+  "feedback_age_ms": 1.3441000191960484,
+  "rc_relative_rx_delay_ms": 101.81169998645782,
+  "last_reference_mm": [
+    497.7713792800574,
+    86.58202877078114,
+    300.52752699402026
+  ],
+  "latest_decoded_packet": {
+    "seqno": 1281,
+    "previous_seqno": 1280,
+    "sequence_step": 1,
+    "timestamp_ms": 2301155067,
+    "previous_timestamp_ms": 2301155059,
+    "raw_timestamp_delta_ms": 8,
+    "dt_ms": 8.0,
+    "clock_fault": false,
+    "clock_reason": "",
+    "clock_source": "ABB",
+    "host_interarrival_ms": 12.539499992271885,
+    "packet_age_at_abort_ms": 1.9124000100418925,
+    "actual_xyz_mm": [
+      496.5383605957031,
+      72.04946899414062,
+      299.5215759277344
+    ],
+    "actual_quaternion_wxyz": [
+      0.011366831848393325,
+      -0.028321694030412552,
+      0.9990222855302805,
+      0.031986712785665825
+    ],
+    "joints_deg": [
+      5.009019374847412,
+      9.552452087402344,
+      12.446891784667969,
+      3.905942440032959,
+      66.5303955078125,
+      0.25116968154907227
+    ],
+    "fk_position_error_mm": 7.336827647631671e-06,
+    "fk_orientation_error_deg": 1.6832865872280782e-06,
+    "mci_state": 3,
+    "rapid_state": 2,
+    "motor_state": 1
+  }
+}

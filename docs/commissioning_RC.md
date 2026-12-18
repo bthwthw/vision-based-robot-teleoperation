@@ -1,5 +1,17 @@
 # Commissioning RC – IRB 1200-5/0.9 (17/12/2026)
 
+## 18/12 — Nhật ký demo Pick & Place RC (75 mm/s, 3°/s)
+
+- Phiên bản mã nguồn đã commit: `28210dc` (sửa RWS); trước đó `ed11f39` (workspace mới, DO3 chưa gửi được).
+- `RC_20261218_112430`: thao tác Pick & Place không xoay, 57,01 s active, RMSE 6,652 mm, P95 13,19 mm, max 14,20 mm, actual Vmax 73,25 mm/s, DO3 readback 8/8, không mất sequence/fault.
+- `RC_20261218_112714`: thao tác Pick & Place có xoay Tool X/Y, 149,57 s active, RMSE 5,833 mm, P95 13,17 mm, max 13,94 mm; RMSE góc 0,232°, 8 dừng xoay trung tính (median 0,73°, settle 217 ms), actual Vmax 72,93 mm/s, DO3 readback 18/18, không mất sequence/fault.
+- Bằng chứng: `logs/<tên phiên>_direct_met.csv`, `_direct_vision.csv`, `_camera_timing.csv`, `_direct_summary.txt/json`, `_session.json`; figure PNG tương ứng trong `figs/direct_egm`. Người dùng xác nhận cả hai là Pick & Place thực tế, trải nghiệm tốc độ ổn. Số POST/readback không đồng nghĩa số chu kỳ Pick & Place hoàn thành; chưa ghi số chu kỳ hoặc tỷ lệ thành công nhiệm vụ.
+- Cùng commit `28210dc`: `RC_20261218_113600` (78,72 s active, RMSE bám 6,218 mm, P95 13,19 mm, max 13,88 mm, 6 dừng xoay trung tính, DO3 13/13), `RC_20261218_114317` (69,95 s active, RMSE bám 7,629 mm, P95 13,36 mm, max 14,23 mm, 3 dừng xoay trung tính, DO3 8/8). Cả hai không mất sequence/fault và có FEEDBACK_SETTLED; reference ở trong vùng cho phép. Người dùng báo lượt cuối quay màn hình; chưa xác nhận số vật thành công.
+- `RC_20261218_114125_direct_fault.json`: RX_DELAY_GROWTH=101,812 ms vượt ngưỡng 100 ms lúc actual ~49 mm/s; không mất sequence, processing P95=12,86 ms (SPACE active), sender kết thúc trước khi xác nhận dừng vật lý. Không dùng phiên này làm bằng chứng hoàn thành nhiệm vụ. Không tăng tốc/nới watchdog; xác nhận trạng thái RC sau fault.
+
+- Hai phiên bổ sung cùng commit `28210dc`: `RC_20261218_115348` (129,897 s, active 113,325 s, RMSE bám 6,082 mm, DO3 16/16) và `RC_20261218_115937` (247,720 s, active 176,881 s, RMSE bám 7,191 mm, DO3 18/19; một yêu cầu hết hạn/chưa armed). Cả hai FEEDBACK_SETTLED, không mất sequence/fault. Người dùng báo có lượt pick hai vật, chưa đối chiếu video.
+- Tổng kiểm kê RC ngày 18/12: 8 phiên có metrics, 7 kết thúc bình thường, trong đó 6 phiên demo sau sửa RWS; một phiên trước sửa RWS và một phiên fault RX_DELAY_GROWTH. Không có phiên dưới 2 s; hai khoảng DO3=1 dưới 2 s là `112714` (74,97–76,48 s, 1,515 s, biên độ Z 0,223 mm) và `113600` (86,12–87,60 s, 1,484 s, biên độ Z 32,726 mm), ứng viên kiểm tra lần hút lỗi. Thời gian tính từ mẫu EGM đầu tiên theo monotonic; DO3 readback không xác nhận vật được giữ. Chưa loại bất kỳ phiên nào hoặc chốt số vật thành công nếu thiếu xác nhận quan sát/video; giữ toàn bộ log gốc.
+
 **RWS 18/12, phiên RC_20261218_111714:** 10 yêu cầu DO3, 0 POST; 9/10 có tuổi frame lúc bắt đầu xử lý >200 ms (131–572 ms toàn bộ). Sửa giao tiếp nội bộ thành (giá trị, mốc bắt đầu đợt cử chỉ) + timestamp frame mới nhất khớp cử chỉ đã xác nhận. Một lần thử POST mỗi đợt; kiểm lại frame mới cùng đợt sau HTTP preflight, vẫn giới hạn 200 ms, SPACE/armed/AUTO/motoron; đợt trước reconnect hoặc clutch mới không được thực thi. Offline PASS (mock RWS và IPC); cần kiểm chứng DO3 vật lý, chưa đổi V/A/J hoặc guard.
 
 ## Cập nhật 18/12 — Hình học RC theo khảo sát băng chuyền

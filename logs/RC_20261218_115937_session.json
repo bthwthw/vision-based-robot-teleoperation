@@ -1,0 +1,306 @@
+{
+  "robot_mode": "RC",
+  "playback": null,
+  "endpoint": [
+    "192.168.125.5",
+    "192.168.125.1",
+    6510
+  ],
+  "rws_enabled": true,
+  "expected_sample_ms": 8,
+  "linear": {
+    "motion_speed_ceiling_mps": 0.075,
+    "active_speed_cap_mps": 0.075,
+    "accel_mps2": 0.84556,
+    "jerk_mps3": 8.82731,
+    "stop_accel_mps2": 3.0,
+    "stop_jerk_mps3": 102.17
+  },
+  "angular": {
+    "cmd_rad_s": 0.05235987755982989,
+    "ref_cap_rad_s": 0.05235987755982989,
+    "accel_rad_s2": 1.753,
+    "jerk_rad_s3": 18.302,
+    "stop_accel_rad_s2": 4.6,
+    "stop_jerk_rad_s3": 155.15
+  },
+  "workspace_m": [
+    [
+      0.22004200000000002,
+      0.769541
+    ],
+    [
+      -0.291342,
+      0.311499
+    ],
+    [
+      0.0165072,
+      0.35944000000000004
+    ]
+  ],
+  "reference_workspace_m": [
+    [
+      0.245042,
+      0.744541
+    ],
+    [
+      -0.26634199999999997,
+      0.286499
+    ],
+    [
+      0.0415072,
+      0.33444
+    ]
+  ],
+  "rc_conveyor_survey_m": [
+    [
+      0.245042,
+      -0.10473600000000001,
+      0.234687
+    ],
+    [
+      0.7329450000000001,
+      -0.26634199999999997,
+      0.234677
+    ],
+    [
+      0.732913,
+      -0.0682954,
+      0.23472200000000001
+    ]
+  ],
+  "rc_conveyor_reference_margin_m": 0.025,
+  "demo_orientation_xyz_deg": [
+    [
+      -40,
+      40
+    ],
+    [
+      -40,
+      40
+    ],
+    [
+      -180,
+      180
+    ]
+  ],
+  "rc_reference_roll_pitch_rad": [
+    0.6632251157578452,
+    0.6632251157578452
+  ],
+  "sigma_warn": 0.091,
+  "sigma_stop": 0.078,
+  "note": "Python configuration only; verify RAPID SampleRate and physical clearance separately. RC_HOLD holds pose.",
+  "rws_command_events": [
+    {
+      "requested": 0,
+      "gesture_start_mono_s": 228302.107051,
+      "gesture_frame_mono_s": 228302.5852394,
+      "attempt_mono_s": 228302.7158696,
+      "post_mono_s": 228302.7854979,
+      "post_frame_mono_s": 228302.6525087,
+      "readback_mono_s": 228302.8537484,
+      "readback": 0,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228315.9503559,
+      "gesture_frame_mono_s": 228315.9503559,
+      "attempt_mono_s": 228316.0830559,
+      "post_mono_s": 228316.1674681,
+      "post_frame_mono_s": 228316.0244787,
+      "readback_mono_s": 228316.2481153,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 0,
+      "gesture_start_mono_s": 228326.7362349,
+      "gesture_frame_mono_s": 228326.7362349,
+      "attempt_mono_s": 228326.881531,
+      "post_mono_s": 228326.9541534,
+      "post_frame_mono_s": 228326.8079437,
+      "readback_mono_s": 228327.0240711,
+      "readback": 0,
+      "result": "confirmed"
+    },
+    {
+      "requested": 0,
+      "gesture_start_mono_s": 228383.7570004,
+      "gesture_frame_mono_s": 228384.3728791,
+      "attempt_mono_s": 228384.5088874,
+      "post_mono_s": 228384.5924886,
+      "post_frame_mono_s": 228384.5108479,
+      "readback_mono_s": 228384.665644,
+      "readback": 0,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228394.8147182,
+      "gesture_frame_mono_s": 228394.8836216,
+      "attempt_mono_s": 228395.0145415,
+      "post_mono_s": 228395.0940424,
+      "post_frame_mono_s": 228394.954457,
+      "readback_mono_s": 228395.1616523,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228409.6104444,
+      "gesture_frame_mono_s": 228409.8795414,
+      "attempt_mono_s": 228410.0022909,
+      "post_mono_s": 228410.0845058,
+      "post_frame_mono_s": 228409.9469007,
+      "readback_mono_s": 228410.1615996,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228414.4205206,
+      "gesture_frame_mono_s": 228414.6257486,
+      "attempt_mono_s": 228414.7596142,
+      "post_mono_s": null,
+      "post_frame_mono_s": null,
+      "readback_mono_s": null,
+      "readback": null,
+      "result": "failed",
+      "error": "DO3 command expired or not armed; repeat gesture when ready"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228423.4823068,
+      "gesture_frame_mono_s": 228423.4823068,
+      "attempt_mono_s": 228423.6169852,
+      "post_mono_s": 228423.689837,
+      "post_frame_mono_s": 228423.5497284,
+      "readback_mono_s": 228423.7650151,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228433.3128612,
+      "gesture_frame_mono_s": 228433.5811477,
+      "attempt_mono_s": 228433.7105178,
+      "post_mono_s": 228433.7947589,
+      "post_frame_mono_s": 228433.6494475,
+      "readback_mono_s": 228433.8711636,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 0,
+      "gesture_start_mono_s": 228447.2572976,
+      "gesture_frame_mono_s": 228447.4654344,
+      "attempt_mono_s": 228447.5943133,
+      "post_mono_s": 228447.689348,
+      "post_frame_mono_s": 228447.6054079,
+      "readback_mono_s": 228447.8133241,
+      "readback": 0,
+      "result": "confirmed"
+    },
+    {
+      "requested": 0,
+      "gesture_start_mono_s": 228459.2900055,
+      "gesture_frame_mono_s": 228459.2900055,
+      "attempt_mono_s": 228459.4328385,
+      "post_mono_s": 228459.4468604,
+      "post_frame_mono_s": 228459.3585836,
+      "readback_mono_s": 228459.572365,
+      "readback": 0,
+      "result": "confirmed"
+    },
+    {
+      "requested": 0,
+      "gesture_start_mono_s": 228468.5593801,
+      "gesture_frame_mono_s": 228468.5593801,
+      "attempt_mono_s": 228468.6949926,
+      "post_mono_s": 228468.7720645,
+      "post_frame_mono_s": 228468.6249581,
+      "readback_mono_s": 228468.8422695,
+      "readback": 0,
+      "result": "confirmed"
+    },
+    {
+      "requested": 0,
+      "gesture_start_mono_s": 228478.2981063,
+      "gesture_frame_mono_s": 228478.6883969,
+      "attempt_mono_s": 228478.8286851,
+      "post_mono_s": 228478.8991156,
+      "post_frame_mono_s": 228478.7576382,
+      "readback_mono_s": 228479.0328128,
+      "readback": 0,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228487.0574785,
+      "gesture_frame_mono_s": 228487.1214352,
+      "attempt_mono_s": 228487.2506861,
+      "post_mono_s": 228487.3309245,
+      "post_frame_mono_s": 228487.1886377,
+      "readback_mono_s": 228487.4031749,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228503.1330756,
+      "gesture_frame_mono_s": 228503.3328035,
+      "attempt_mono_s": 228503.4550807,
+      "post_mono_s": 228503.5500029,
+      "post_frame_mono_s": 228503.4658092,
+      "readback_mono_s": 228503.6711806,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228509.211146,
+      "gesture_frame_mono_s": 228509.6183948,
+      "attempt_mono_s": 228509.7501309,
+      "post_mono_s": 228509.8316316,
+      "post_frame_mono_s": 228509.760173,
+      "readback_mono_s": 228509.9647944,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228516.3169286,
+      "gesture_frame_mono_s": 228516.383251,
+      "attempt_mono_s": 228516.5213011,
+      "post_mono_s": 228516.6582889,
+      "post_frame_mono_s": 228516.5885523,
+      "readback_mono_s": 228516.7928119,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 1,
+      "gesture_start_mono_s": 228519.5173773,
+      "gesture_frame_mono_s": 228519.8604066,
+      "attempt_mono_s": 228519.9996558,
+      "post_mono_s": 228520.0708733,
+      "post_frame_mono_s": 228520.000183,
+      "readback_mono_s": 228520.1337722,
+      "readback": 1,
+      "result": "confirmed"
+    },
+    {
+      "requested": 0,
+      "gesture_start_mono_s": 228529.9019778,
+      "gesture_frame_mono_s": 228530.4728408,
+      "attempt_mono_s": 228530.5974228,
+      "post_mono_s": 228530.687515,
+      "post_frame_mono_s": 228530.6084216,
+      "readback_mono_s": 228530.7625663,
+      "readback": 0,
+      "result": "confirmed"
+    }
+  ]
+}
